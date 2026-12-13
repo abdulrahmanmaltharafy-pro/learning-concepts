@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f546ad36-b9de-464a-b5a1-dbb70e2d6758",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "D:\\learning_concepts\\.archify\\sequence-django-request-lifecycle-20261210-181625\\candidate.json",
+  "output": "D:\\learning_concepts\\.archify\\sequence-django-request-lifecycle-20261210-181625\\django-request-lifecycle.html",
+  "specification": {
+    "sha256": "105ef67e0dcb418aedc27dad86b75856e35139cfa060ef5e81a43ebbe018a39e",
+    "bytes": 3883
+  },
+  "artifact": {
+    "sha256": "2231453f3612d7699dc665c418674e5cd9d0a3f2f9942c0becf2e679a4e266a9",
+    "bytes": 948110
+  }
+}

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 0002 — النموذج الذهني للإطار: رحلة الطلب في Django</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script src="../assets/theme.js" defer></script>
+<script src="../assets/quiz.js" defer></script>
+</head>
+<body>
+<header class="lesson-head">
+  <button class="theme-toggle" data-theme-toggle type="button">فاتح / داكن</button>
+  <p class="kicker">Django · Phase 1 · الدرس 0002</p>
+  <h1>النموذج الذهني للإطار: رحلة الطلب في Django</h1>
+  <p class="subtitle">تتبّع طلباً واحداً من الخادم إلى قاعدة البيانات وعودة — وستعرف أين يعيش كل مسؤولية في Django.</p>
+</header>
+
+<div class="win">
+  <strong>المكسب الملموس:</strong> بعد هذا الدرس تستطيع أن ترسم من الذاكرة ترتيب مرور أي طلب عبر
+  الـ handler والـ middleware والـ resolver والـ view، وأن تقرر أين تضع أي مسؤولية جديدة.
+</div>
+
+<p>ملاحظة منهجية: أكدتَ أن الأساسيات معروفة، فتُركت الـ Phase 0 جانباً (سُجّل ذلك في
+<a href="../learning-records/0002-fundamentals-confirmed-framework-focus.md">سجل التعلم 0002</a>)،
+ونبدأ مباشرة بفهم الإطار. أي فجوة Python تظهر أثناء العمل تُسدّ في موضعها فقط.</p>
+
+<h2>1. Django ليس ASP.NET Core بنكهة أخرى</h2>
+<table>
+  <tr><th>المحور</th><th>ASP.NET Core</th><th>Django</th></tr>
+  <tr><td>نقطة دخول الطلب</td><td>الـ host والـ pipeline في <code>Program.cs</code></td><td>خادم WSGI/ASGI يمرّر الـ environ إلى <code>handler.get_response()</code></td></tr>
+  <tr><td>التوجيه (routing)</td><td>attribute/endpoint routing مشتق من الـ controllers</td><td><code>ROOT_URLCONF</code> صريح: قوائم <code>path()</code> و<code>include()</code> تُفحص بالترتيب</td></tr>
+  <tr><td>نقطة منطق العرض</td><td>Controller action</td><td>الـ View: دالة أو فئة ترجع <code>HttpResponse</code> — بلا اتفاقيات تسمية سحرية</td></tr>
+  <tr><td>العرض (rendering)</td><td>Razor داخل الـ action/view</td><td>طبقة منفصلة تماماً: الـ Template مسؤولية وحدة مختلفة عن الـ View</td></tr>
+  <tr><td>التهيئة</td><td><code>IConfiguration</code> وOptions pattern</td><td><code>settings.py</code> وحده: ثوابت Python تُقرأ عند البدء، وتُستبدل في الإنتاج بمتغيرات بيئة</td></tr>
+</table>
+<p>النتيجة العملية: لا توجد <code>Startup</code> ولا حاوية DI ولا اكتشاف تلقائي للـ controllers. كل شيء معلن صراحةً —
+في ملفات الـ urls والـ <code>INSTALLED_APPS</code> والـ settings. هذا ليس فقراً؛ إنه فلسفة الإطار:
+<strong>صريح حيث يهمّ التتبع، مهيأ حيث يتكرر</strong>.</p>
+
+<h2>2. Project مقابل App</h2>
+<pre><code>config/                  # الـ project (النشر ككل)
+  settings.py            # كل التهيئة في مكان واحد
+  urls.py                # ROOT_URLCONF: نقطة الحقيقة للتوجيه
+  wsgi.py / asgi.py      # نقطة دخول الخادم
+invoicing/               # app: مكوّن قابل لإعادة الاستخدام
+  models.py  views.py  urls.py  apps.py</code></pre>
+<p>الـ <strong>project</strong> هو الإعداد الكامل القابل للنشر. أما الـ <strong>app</strong> فهو وحدة وظيفية مغلقة
+(نماذج + views + urls خاصة بها) تُسجَّل في <code>INSTALLED_APPS</code> — وقد تُستخرج كحزمة مستقلة لاحقاً.</p>
+<div class="callout">
+  <strong>قاعدة الحكم السريع:</strong> سؤال “هل يمكن أن أعيش هذه الوحدة في مشروع آخر؟” إن كانت الإجابة نعم غالباً فهي app؛
+  وإلا فهي مجرد جزء من الـ project. والخلط بينهما خطأ معماري يدفع لاحقاً.
+</div>
+
+<h2>3. رحلة الطلب خطوة بخطوة</h2>
+<ol>
+  <li><strong>الخادم</strong> (Gunicorn للـ WSGI أو Uvicorn للـ ASGI) يستقبل HTTP ويمرّر الـ environ/scope إلى Django.</li>
+  <li><strong>الـ handler</strong> (<code>get_response()</code>) يبدأ السلسلة ويملك دورة الحياة كاملة، بما فيها معالجة الأخطاء.</li>
+  <li><strong>الـ middleware</strong> (اتجاه الدخول): كل مكوّن بترتيب قائمته؛ يمكنه أن يردّ مبكراً فيقطع السلسلة.</li>
+  <li><strong>الـ URL resolver</strong> يطابق المسار مع الـ ROOT_URLCONF ويلتقط الوسائط (مثل <code>42</code> من <code>/invoices/42/</code>) كـ kwargs.</li>
+  <li><strong>الـ view</strong> يستقبل الـ request والkwargs، يفعل ما يلزم (ORM غالباً)، ويرجع <code>HttpResponse</code> دائماً.</li>
+  <li><strong>الـ middleware</strong> (اتجاه الخروج): الاستجابة تعبر السلسلة بالعكس — هنا تُختم الرؤوس وتُطبّق سياسات مثل <code>security headers</code>.</li>
+  <li><strong>الخادم</strong> يسلّم الاستجابة النهائية إلى العميل.</li>
+</ol>
+<p>نقطتان تكمّلان الصورة: خطاف <code>process_view</code> في الـ middleware يعمل بعد الحسم (resolution) وقبل الـ view،
+وخطاف <code>process_exception</code> يلتقط استثناءات الـ view قبل تحويلها إلى استجابة خطأ. سنعود لهما عملياً في درس الـ middleware.</p>
+
+<figure class="diagram">
+  <p><a href="../../../.archify/sequence-django-request-lifecycle-20261210-181625/django-request-lifecycle.html">افتح مخطط التسلسل التفاعلي (Archify) في نافذة مستقلة</a></p>
+  <figcaption>
+    <strong>كيف تقرأ المخطط:</strong> كل عمود مشارك (participant)، والأسهم من الأعلى إلى الأسفل بترتيب الزمن.
+    الأسهم الثقيلة (<code>emphasis</code>) هي المحور الرئيسي، والرجوعية (<code>return</code>) أخفّ لوناً. الأعمدة العميقة هي أوقات امتلاك كل مشارك للطلب.
+    <ol>
+      <li>العميل يرسل <code>GET /invoices/42/</code> إلى خادم WSGI/ASGI.</li>
+      <li>الخادم يمرّر الـ environ إلى <code>Django Handler</code>.</li>
+      <li>الـ handler يسلّم الطلب إلى <code>Middleware Stack</code> باتجاه الدخول (<code>process_request</code>).</li>
+      <li>الـ middleware يطلب من <code>URL Resolver</code> حسم المسار.</li>
+      <li>الـ resolver يسلّم الـ view والوسائط الملتقطة (<code>kwargs</code>) — قلب التوجيه.</li>
+      <li>الـ view يستعلم PostgreSQL عبر الـ ORM إن لزم، ثم يبني الاستجابة.</li>
+      <li>الاستجابة تعبر الـ middleware بالعكس (<code>process_response</code>) والـ handler والخادم حتى العميل.</li>
+    </ol>
+    <strong>الخلاصة:</strong> الـ middleware يحيط بالـ view من الجهتين؛ ومن يفهم هذا الاتجاهين يفهم أين تذهب كل سياسة عرضية (cross-cutting) من تلقاء نفسه.
+  </figcaption>
+</figure>
+
+<h2>4. أوهام قادمة من .NET يجب إسقاطها الآن</h2>
+<ul>
+  <li><strong>لا اتفاقيات أسماء سحرية:</strong> اسم الدالة والمسار لا يولّدان رابطاً إلا بإعلان صريح في <code>urls.py</code>.</li>
+  <li><strong>لا DI container:</strong> الـ views دوال/فئات عادية تُستدعى مباشرة؛ حقن التبعيات سيكون يدوياً في طبقة الـ services لاحقاً.</li>
+  <li><strong>لا scopes لكل طلب:</strong> لا يوجد <code>DbContext</code> عابر للطلب؛ الـ ORM يفتح اتصاله ويغلقه بنفسه.</li>
+  <li><strong>الـ settings ليست Options مُحقنة:</strong> هي وحدة Python تُقرأ مرة واحدة عند البدء؛ أي تعديل لحظي هو تعديل لكائنات مشتركة (تذكّر درس الهوية).</li>
+</ul>
+
+<h2>5. اختبر نفسك</h2>
+<div class="quiz" data-quiz>
+  <p class="q">1. أين تتم مطابقة المسار <code>/invoices/42/</code> مع الـ view المسؤول؟</p>
+  <div class="options">
+    <button class="opt">In the view function</button>
+    <button class="opt" data-correct="true">By URL resolver step</button>
+    <button class="opt">Inside middleware</button>
+  </div>
+  <p class="feedback">الـ URL resolver وحده يطابق الـ ROOT_URLCONF ويلتقط <code>42</code> كوسيط؛ الـ view لا يعرف أصلاً كيف وُجّه إليه الطلب.</p>
+</div>
+
+<div class="quiz" data-quiz>
+  <p class="q">2. ما ترتيب مرور الاستجابة عبر الـ middleware؟</p>
+  <div class="options">
+    <button class="opt" data-correct="true">Reverse of request order</button>
+    <button class="opt">Same order as request</button>
+    <button class="opt">Only first middleware runs</button>
+  </div>
+  <p class="feedback">نموذج الـ onion: الدخول بالترتيب المعلن، والخروج بالعكس تماماً — لهذا تُختم سياسات مثل الرؤوس الأمنية في مرحلة الخروج.</p>
+</div>
+
+<div class="quiz" data-quiz>
+  <p class="q">3. ما الفرق الجوهري بين الـ project والـ app؟</p>
+  <div class="options">
+    <button class="opt">Project is one reusable app</button>
+    <button class="opt">App holds global settings</button>
+    <button class="opt" data-correct="true">App is reusable component</button>
+  </div>
+  <p class="feedback">الـ project هو إعداد النشر الكامل (settings وROOT_URLCONF)، أما الـ app فوحدة وظيفية مغلقة قابلة لإعادة الاستخدام والتسجيل في <code>INSTALLED_APPS</code>.</p>
+</div>
+
+<div class="callout">
+  <strong>تمرين تتبّع على الورق (10 دقائق):</strong> لنفترض قائمة middleware: <code>[Security, Session, Auth]</code>،
+  وطلب <code>GET /invoices/42/</code> رمى الـ view فيه استثناء. اكتب بترتيب: من يرى الطلب أولاً في الدخول؟ من يرى الاستجابة (أو الخطأ) أولاً في الخروج؟ وأين يُحسم الرقم <code>42</code>؟ أرسل إجابتك للـ agent لتصحيحها قبل أن نفتح أي كود.
+</div>
+
+<h2>المصادر الأساسية</h2>
+<p><a href="https://docs.djangoproject.com/en/stable/intro/how-django-works/">How Django works</a> (منهجية الطلب كاملة)،
+و<a href="https://docs.djangoproject.com/en/stable/topics/http/urls/">URL dispatcher</a>،
+و<a href="https://docs.djangoproject.com/en/stable/topics/http/middleware/">Middleware</a> — اقرأها بالتوازي مع المخطط أعلاه.</p>
+
+<p class="small">معيار الإتمام: رسمتَ رحلة الطلب ذهاباً وإياباً من الذاكرة، وحددتَ موضع كل مسؤولية (routing / عرض / سياسات عرضية)،
+وأجبتَ عن تمرين التتبع. أي نقطة غير واضحة؟ قلها للـ agent دوراً — سنعالجها قبل أي سطر كود.</p>
+
+<nav class="footer-nav">
+  <p><a href="0001-python-object-identity-and-mutability.html">الدرس السابق: الهوية والـ mutability</a> · <a href="../README.md">نظرة عامة على مساحة العمل</a> · <a href="../ROADMAP.md">خارطة الطريق</a> · <a href="../GLOSSARY.md">المصطلحات</a></p>
+  <p class="small">عندك سؤال عن أي شيء أعلاه؟ اسأل الـ agent — هذا ما وُجد لأجله.</p>
+</nav>
+</body>
+</html>

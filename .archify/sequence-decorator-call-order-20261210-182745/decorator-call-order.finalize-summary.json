@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "sequence",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\learning_concepts\\.archify\\sequence-decorator-call-order-20261210-182745\\candidate.json",
+    "sha256": "d1db52f46b3aa8e46c3ac674f48d52bf63f149e3cd73beca1eef6fd4af2b3d01",
+    "bytes": 3508
+  },
+  "artifact": {
+    "path": "D:\\learning_concepts\\.archify\\sequence-decorator-call-order-20261210-182745\\decorator-call-order.html",
+    "sha256": "db4c2715a71d90fd0d4013c313f9b0225333d6ba82033135960d647bc0f7f357",
+    "bytes": 945940
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\learning_concepts\\.archify\\sequence-decorator-call-order-20261210-182745\\decorator-call-order.finalize.json",
+    "summaryReceipt": "D:\\learning_concepts\\.archify\\sequence-decorator-call-order-20261210-182745\\decorator-call-order.finalize-summary.json",
+    "browserCheckReceipt": "D:\\learning_concepts\\.archify\\sequence-decorator-call-order-20261210-182745\\decorator-call-order.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 9834,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

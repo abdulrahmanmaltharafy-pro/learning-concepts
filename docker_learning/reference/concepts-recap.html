@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مرجع المفاهيم — مراجعة سريعة</title>
+  <link rel="stylesheet" href="../assets/course.css">
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <p class="kicker">مرجع موحّد · الدرسان ٠١ و٠٢</p>
+    <h1>كل المفاهيم في مكان واحد</h1>
+    <p class="cite">
+      هذه صفحة المراجعة السريعة. تجد هنا شرح كل مفهوم ظهر في الدرس ٠١ والدرس ٠٢، مع الفكرة التي يجب أن تعلق في الذهن. المصطلحات التقنية تبقى بالإنجليزية داخل <code>code</code> أو بخط لاتيني منفصل حتى تبحث عنها في التوثيق الرسمي.
+    </p>
+    <nav class="links" aria-label="Sections">
+      <a href="#core">المفاهيم الأساسية</a>
+      <a href="#engine">Docker Engine والداخليات</a>
+      <a href="#lifecycle">دورة الحياة</a>
+      <a href="#commands">الأوامر في سطور</a>
+      <a href="#compare">مقارنات سريعة</a>
+      <a href="#relations">العلاقات بين المفاهيم</a>
+      <a href="#recall">ما الذي تتذكره فقط؟</a>
+    </nav>
+  </header>
+
+  <section>
+    <h2 id="core">١. المفاهيم الأساسية</h2>
+    <p class="cite">ابدأ هنا إن أردت استعادة النموذج الذهني كاملًا في أقل من دقيقتين.</p>
+    <figure class="table-figure">
+      <table class="concept-table">
+        <caption>الصورة والحاوية والطبقات والتسمية</caption>
+        <thead>
+          <tr><th scope="col">المصطلح</th><th scope="col">الشرح</th><th scope="col">الفكرة التي لا تُنسى</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="en">Container</span></td><td>عملية تعمل بمعزل: لها نظام ملفات خاص، ورؤية خاصة للعمليات والشبكة و<code>hostname</code>، وحدود قابلة للضبط على الذاكرة و<span class="en">CPU</span>. لا تحمل نواة خاصة بها.</td><td>عملية + <span class="en">namespaces</span> + <span class="en">cgroups</span>، وليست آلة مصغّرة.</td></tr>
+          <tr><td><span class="en">Image</span></td><td>حزمة غير قابلة للتغيير تضم ملفات النظام ووقت التشغيل والتبعيات والكود والأمر الافتراضي الذي تبدأ به الحاوية.</td><td>الصورة قالب ساكن؛ الحاوية هي تشغيل هذا القالب.</td></tr>
+          <tr><td><span class="en">Layer</span></td><td>مجموعة تغييرات على نظام الملفات تُضاف فوق طبقات سابقة لتكوين صورة. بعد بنائها تُقرأ فقط ولا تتغير.</td><td>الطبقات مشتركة بين صور كثيرة، وهذا سبب خفتها.</td></tr>
+          <tr><td><span class="en">Writable layer</span></td><td>طبقة رقيقة تضاف فوق طبقات الصورة عند تشغيل الحاوية؛ كل ما تكتبه الحاوية يذهب إليها ولا يغيّر الصورة.</td><td>خاصة بهذه الحاوية، وتُمحى عند <code>docker rm</code>.</td></tr>
+          <tr><td><span class="en">Registry</span></td><td>خدمة تخزّن الصور وتسمح بدفعها وسحبها؛ الافتراضي <code>docker.io</code>.</td><td>مصدر الصورة عند <code>docker pull</code>.</td></tr>
+          <tr><td><span class="en">Repository</span></td><td>مجموعة مسماة من الصور داخل الـ registry لتطبيق واحد، مثل <code>library/node</code>.</td><td>الجزء الأوسط من اسم الصورة.</td></tr>
+          <tr><td><span class="en">Tag</span></td><td>اسم يشير إلى صورة معينة داخل الـ repository، مثل <code>22-slim</code> أو <code>latest</code>.</td><td>مؤشر قابل للتغيير؛ قد يشير غدًا إلى محتوى آخر.</td></tr>
+          <tr><td><span class="en">Digest</span></td><td>قيمة ثابتة تعرّف محتوى الصورة أو بيانها مباشرة.</td><td>الهوية الثابتة، بخلاف الـ tag.</td></tr>
+          <tr><td><span class="en">Image manifest</span></td><td>ملف وصفي داخل الـ registry يربط اسم الصورة ووسمها بطبقاتها وبياناتها الوصفية.</td><td>يخبر Docker: أي طبقات وأي إعدادات لهذا الاسم؟</td></tr>
+        </tbody>
+      </table>
+    </figure>
+  </section>
+
+  <section>
+    <h2 id="engine">٢. Docker Engine وما تحته</h2>
+    <p class="cite">هنا نفهم من يأمر ومن ينفّذ، وأين يحدث العزل فعليًا.</p>
+    <figure class="table-figure">
+      <table class="concept-table">
+        <caption>الأدوار والآليات</caption>
+        <thead>
+          <tr><th scope="col">المصطلح</th><th scope="col">الشرح</th><th scope="col">الفكرة التي لا تُنسى</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="en">Docker Engine</span></td><td>تقنية حاويات مفتوحة تعمل كتطبيق عميل-خادم لبناء الحاويات وتشغيلها وإدارة كائناتها.</td><td>ليس برنامجًا واحدًا؛ إنه أدوار متعاونة.</td></tr>
+          <tr><td><span class="en">Docker client</span></td><td>أداة <code>docker</code> التي يكتب فيها الإنسان أو السكربت الأوامر؛ تُرسل الطلبات ولا تشغّل الحاويات بنفسها.</td><td>نجاح <code>docker --version</code> لا يثبت أن الـ daemon يعمل.</td></tr>
+          <tr><td><span class="en">Docker daemon</span> / <code>dockerd</code></td><td>العملية طويلة العمر التي تستقبل طلبات <span class="en">Docker API</span> وتدير الصور والحاويات والشبكات والمجلدات.</td><td>إن غاب، فشتّى أوامر الفحص تفشل.</td></tr>
+          <tr><td><span class="en">Docker API</span></td><td>الواجهة التي يرسل عبرها الـ client أوامره إلى الـ daemon عبر socket.</td><td>العميل والخادم ينفصلان عند هذه الواجهة.</td></tr>
+          <tr><td><span class="en">containerd</span></td><td>مكوّن يدير دورة حياة الحاوية تحت Docker Engine: الإنشاء، البدء، الإيقاف، والتعامل مع الصور والطبقات.</td><td>ال daemon يدير الكائنات؛ containerd ينفّذ دورة الحياة.</td></tr>
+          <tr><td><span class="en">OCI</span></td><td>Open Container Initiative: مواصفات مفتوحة لتنسيق الصور وتشغيل الحاويات.</td><td>يجعل تشغيل الحاوية معيارًا مفتوحًا لا اختراعًا خاصًا.</td></tr>
+          <tr><td><span class="en">runc</span></td><td>تنفيذ مرجعي متوافق مع OCI، وهو الافتراضي الذي يذكره توثيق <code>dockerd</code> كواجهة إلى النواة.</td><td>الجسر بين مواصفة OCI واستدعاءات النواة.</td></tr>
+          <tr><td><span class="en">Linux kernel</span></td><td>الجزء الأساسي من نظام التشغيل الذي يدير العمليات والعتاد؛ تتشاركه كل الحاويات على المضيف.</td><td>العزل الحقيقي يحدث هنا، لا في Docker وحده.</td></tr>
+          <tr><td><span class="en">Namespaces</span></td><td>ميزة نواة تجعل العملية ترى عملياتها وشبكتها ونظام ملفاتها و<code>hostname</code> الخاص.</td><td>مصدر «رؤيتي الخاصة».</td></tr>
+          <tr><td><span class="en">cgroups</span></td><td>ميزة نواة تضع حدودًا ومحاسبة على الذاكرة و<span class="en">CPU</span> وغيرها.</td><td>مصدر «الحدود القابلة للضبط».</td></tr>
+          <tr><td><span class="en">Virtual machine</span></td><td>حاسوب محاكى بالكامل يقلّع نظام تشغيل بنواة خاصة فوق <span class="en">hypervisor</span>.</td><td>عزل أقوى، لكنها أثقل وأبطأ من الحاوية.</td></tr>
+          <tr><td><span class="en">Hypervisor</span></td><td>طبقة برمجية تحاكي العتاد وتشغّل آلات افتراضية، لكل منها نواة خاصة.</td><td>يفسّر الفاصل القوي بين الـ VM والمضيف.</td></tr>
+          <tr><td><span class="en">Linux VM on Windows</span></td><td>على Windows يشغّل <span class="en">Docker Desktop</span> حاويات Linux داخل آلة افتراضية صغيرة يديرها تلقائيًا.</td><td>الحاويات تتشارك نواة تلك الـ VM، لا نواة Windows.</td></tr>
+        </tbody>
+      </table>
+    </figure>
+  </section>
+
+  <section>
+    <h2 id="lifecycle">٣. دورة حياة الحاوية</h2>
+    <p class="cite">كل حالة تخبرك بشيء مختلف عن مصير العملية والبيانات.</p>
+    <figure class="table-figure">
+      <table class="concept-table">
+        <caption>الحالات والآليات المرتبطة بها</caption>
+        <thead>
+          <tr><th scope="col">المصطلح</th><th scope="col">الشرح</th><th scope="col">الفكرة التي لا تُنسى</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="en">Lifecycle</span></td><td>مجموعة الحالات التي يمرّ بها كائن الحاوية من إنشائه حتى حذفه، والانتقالات بينها.</td><td>الأوامر أفعال انتقالية بين الحالات.</td></tr>
+          <tr><td><span class="en">Container object</span></td><td>سجل يحتفظ به الـ daemon للإعدادات والصورة والطبقة القابلة للكتابة؛ يبقى بعد توقف العملية.</td><td>الكائن ≠ العملية.</td></tr>
+          <tr><td><span class="en">Created</span></td><td>كائن جاهز بلا عملية شغّالة؛ الـ daemon جهّز الطبقة القابلة للكتابة والأمر المطلوب.</td><td>نتيجة <code>docker create</code>.</td></tr>
+          <tr><td><span class="en">Running</span></td><td>حالة تعمل فيها العملية الرئيسية داخل رؤية معزولة وحدود موارد.</td><td>نتيجة <code>docker start</code> أو <code>docker run</code>.</td></tr>
+          <tr><td><span class="en">Paused</span></td><td>حالة أُجمّدت فيها كل عمليات الحاوية دون إزالة الكائن؛ العودة بـ <code>docker unpause</code>.</td><td>مجمدة، لا متوقفة نهائيًا.</td></tr>
+          <tr><td><span class="en">Freezer cgroup</span></td><td>آلية نواة تجمّد العمليات بحيث لا تستطيع العملية اكتشاف التجميد أو منع الاستئناف.</td><td>تفسّر سلوك <code>docker pause</code>.</td></tr>
+          <tr><td><span class="en">Restarting</span></td><td>حالة انتقالية يوقف فيها Docker الحاوية ثم يبدأها من جديد دون كائن جديد.</td><td>نفس الكائن وبياناته تعود.</td></tr>
+          <tr><td><span class="en">Restart policy</span></td><td>قاعدة تُضبط بـ <code>--restart</code> تحدد ما يفعله الـ daemon عند خروج الحاوية؛ الافتراضي <code>no</code>.</td><td>أتمتة لإعادة التشغيل، لا فحص صحة.</td></tr>
+          <tr><td><span class="en">Exited</span></td><td>حالة انتهت فيها العملية الرئيسية وبقي الكائن والطبقة القابلة للكتابة.</td><td>بياناتك ما زالت موجودة.</td></tr>
+          <tr><td><span class="en">Exit code</span></td><td>رقم تسجّله النواة عند انتهاء العملية؛ صفر للنجاح وغير صفر للخطأ أو القتل.</td><td>أول ما تنظر إليه عند التشخيص.</td></tr>
+          <tr><td><span class="en">OOM killed</span></td><td>إنهاء العملية لأنها تجاوزت حد الذاكرة؛ يُسجّل غالبًا برمز 137.</td><td>المشكلة في الحد أو في استهلاك التطبيق.</td></tr>
+          <tr><td><span class="en">Removed</span></td><td>حالة نهائية حُذف فيها كائن الحاوية والطبقة القابلة للكتابة؛ الصورة لا تتغير.</td><td>هنا فقط تُفقد بيانات الحاوية.</td></tr>
+          <tr><td><code>--rm</code></td><td>خيار عند التشغيل يحذف الحاوية تلقائيًا عند خروجها.</td><td>حذف تلقائي، وليس مجرد إيقاف.</td></tr>
+          <tr><td><code>SIGTERM</code> / <code>SIGKILL</code></td><td>إشارة طلب إغلاق تسمح للعملية بالتنظيف، ثم إشارة قتل لا يمكن اعتراضها.</td><td><code>stop</code> يبدأ بـ SIGTERM؛ <code>rm --force</code> يبدأ بـ SIGKILL.</td></tr>
+          <tr><td><span class="en">Grace period</span></td><td>المدة التي ينتظرها الـ daemon بعد <code>SIGTERM</code> قبل إرسال <code>SIGKILL</code>؛ افتراضها ١٠ ثوانٍ لحاويات Linux.</td><td>فرصة أخيرة للحاوية كي تغلق نظيفًا.</td></tr>
+          <tr><td><span class="en">Log capture</span></td><td>التقاط الـ daemon لمخرجات <code>stdout</code> و<code>stderr</code> من العملية.</td><td>ما تعرضه <code>docker logs</code>.</td></tr>
+          <tr><td><code>docker inspect</code></td><td>أمر قراءة يعرض بيانات الكائن الخام، ومنها <code>State.Status</code> و<code>State.ExitCode</code>.</td><td>أداة التشخيص الأولى قبل أي تخمين.</td></tr>
+          <tr><td><code>docker ps --all</code></td><td>سرد كل الحاويات، بما فيها الخارجة؛ عمود <code>STATUS</code> يعطي الحالة الحالية.</td><td><code>ps</code> وحده يخفي الحاويات المتوقفة.</td></tr>
+        </tbody>
+      </table>
+    </figure>
+  </section>
+
+  <section>
+    <h2 id="commands">٤. الأوامر في سطور</h2>
+    <figure class="table-figure">
+      <table class="reference-table">
+        <caption>ماذا يفعل كل أمر وماذا يبقى بعده؟</caption>
+        <thead>
+          <tr><th scope="col">الأمر</th><th scope="col">ما يحدث داخليًا</th><th scope="col">الحالة الناتجة</th><th scope="col">مصير البيانات</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><code>docker create</code></th><td>يجّهز الإعدادات والطبقة القابلة للكتابة.</td><td>Created</td><td>محفوظة بلا عملية.</td></tr>
+          <tr><th scope="row"><code>docker run</code></th><td>pull إن لزم، ثم create، ثم start.</td><td>Running</td><td>تُستخدم أثناء التشغيل.</td></tr>
+          <tr><th scope="row"><code>docker start</code></th><td>تشغيل كائن موجود.</td><td>Running</td><td>نفس البيانات السابقة.</td></tr>
+          <tr><th scope="row"><code>docker pause</code></th><td>تجميد العمليات عبر freezer cgroup.</td><td>Paused</td><td>لا تغيير.</td></tr>
+          <tr><th scope="row"><code>docker unpause</code></th><td>استئناف العمليات المجمدة.</td><td>Running</td><td>لا تغيير.</td></tr>
+          <tr><th scope="row"><code>docker stop</code></th><td>SIGTERM ثم SIGKILL بعد مهلة.</td><td>Exited</td><td>محفوظة.</td></tr>
+          <tr><th scope="row"><code>docker restart</code></th><td>stop ثم start لنفس الكائن.</td><td>Running</td><td>محفوظة.</td></tr>
+          <tr><th scope="row"><code>docker logs</code></th><td>قراءة مخرجات العملية الملتقطة.</td><td>لا تغيير</td><td>لا تغيير.</td></tr>
+          <tr><th scope="row"><code>docker top</code></th><td>عرض عمليات الحاوية.</td><td>لا تغيير</td><td>لا تغيير.</td></tr>
+          <tr><th scope="row"><code>docker rm</code></th><td>حذف الكائن والطبقة القابلة للكتابة.</td><td>Removed</td><td>محذوفة نهائيًا.</td></tr>
+          <tr><th scope="row"><code>docker rm --force</code></th><td>SIGKILL ثم حذف.</td><td>Removed</td><td>محذوفة نهائيًا.</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <div class="note">
+      <strong>قاعدة أمان:</strong> كل الأوامر في هذا الجدول شرح فقط. لا تنفّذ <code>docker rm</code> ولا <code>--rm</code> ولا <code>--force</code> دون إذن صريح.
+    </div>
+  </section>
+
+  <section id="compare">
+    <h2>٥. مقارنات سريعة</h2>
+    <figure class="table-figure">
+      <table class="compare-table">
+        <caption>VM مقابل Container</caption>
+        <thead>
+          <tr><th scope="col">المحور</th><th scope="col">VM</th><th scope="col">Container</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">النواة</th><td>نواة ضيف لكل واحدة</td><td>نواة المضيف مشتركة</td></tr>
+          <tr><th scope="row">الإقلاع</th><td>دقائق</td><td>ثوانٍ</td></tr>
+          <tr><th scope="row">الحجم</th><td>نظام تشغيلي كامل</td><td>التطبيق وتبعياته</td></tr>
+          <tr><th scope="row">العزل</th><td>أقوى عند حد <span class="en">hypervisor</span></td><td>أخف عند حد النواة</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <figure class="table-figure">
+      <table class="compare-table">
+        <caption>pause مقابل stop مقابل rm</caption>
+        <thead>
+          <tr><th scope="col">المحور</th><th scope="col">pause</th><th scope="col">stop</th><th scope="col">rm</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">العملية</th><td>مجمدة</td><td>منتهية</td><td>محذوفة</td></tr>
+          <tr><th scope="row">الآلية</th><td>freezer cgroup</td><td>SIGTERM ثم SIGKILL</td><td>حذف الكائن</td></tr>
+          <tr><th scope="row">الكائن</th><td>باقٍ</td><td>باقٍ</td><td>محذوف</td></tr>
+          <tr><th scope="row">البيانات</th><td>باقية</td><td>باقية</td><td>محذوفة</td></tr>
+          <tr><th scope="row">العودة</th><td>unpause</td><td>start</td><td>لا عودة</td></tr>
+        </tbody>
+      </table>
+    </figure>
+  </section>
+
+  <section>
+    <h2 id="relations">٦. العلاقات بين المفاهيم</h2>
+    <p class="cite">هذا هو الجدول الذي يسترجع عند الإجابة عن أي سؤال في الدرسين.</p>
+    <figure class="table-figure">
+      <table class="reference-table">
+        <caption>خريطة التفاعل</caption>
+        <thead>
+          <tr><th scope="col">من</th><th scope="col">إلى</th><th scope="col">العلاقة</th><th scope="col">مثال</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><span class="en">Image</span></th><td><span class="en">Container</span></td><td>تشغيل</td><td>الصورة عند البدء تصبح حاوية.</td></tr>
+          <tr><th scope="row"><span class="en">Container</span></th><td><span class="en">Writable layer</span></td><td>احتواء</td><td>كتابات الحاوية تذهب إلى طبقتها.</td></tr>
+          <tr><th scope="row"><span class="en">Tag</span></th><td><span class="en">Digest</span></td><td>إشارة</td><td>الاسم يتحرك والهوية ثابتة.</td></tr>
+          <tr><th scope="row"><span class="en">Registry</span></th><td><span class="en">Local store</span></td><td>سحب الطبقات المفقودة</td><td><code>docker pull</code> ينزّل ما لم يكن موجودًا.</td></tr>
+          <tr><th scope="row"><span class="en">Docker client</span></th><td><span class="en">Docker daemon</span></td><td>طلب عبر API</td><td>العميل قد يعمل والخادم لا يستجيب.</td></tr>
+          <tr><th scope="row"><span class="en">Docker daemon</span></th><td><span class="en">containerd</span></td><td>تفويض دورة الحياة</td><td>إدارة الكائنات تنفصل عن التنفيذ.</td></tr>
+          <tr><th scope="row"><span class="en">containerd</span></th><td><span class="en">runc</span></td><td>تسليم مواصفة</td><td>مواصفة OCI تصل إلى Runtime.</td></tr>
+          <tr><th scope="row"><span class="en">runc</span></th><td><span class="en">Linux kernel</span></td><td>طلب عزل</td><td>إنشاء namespaces وتطبيق cgroups.</td></tr>
+          <tr><th scope="row"><span class="en">Kernel</span></th><td><span class="en">Container</span></td><td>توفير الرؤية والحدود</td><td>العزل الحقيقي في النواة.</td></tr>
+          <tr><th scope="row"><code>docker run</code></th><td><code>create</code> + <code>start</code></td><td>تحلّل إلى خطوتين</td><td>تجهيز الكائن ثم تشغيله.</td></tr>
+          <tr><th scope="row"><span class="en">Exited</span></th><td><span class="en">Removed</span></td><td>حذف</td><td>البيانات تُفقد عند <code>rm</code>.</td></tr>
+          <tr><th scope="row"><span class="en">Paused</span></th><td><span class="en">Freezer cgroup</span></td><td>آلية</td><td>النواة تجمّد العمليات.</td></tr>
+        </tbody>
+      </table>
+    </figure>
+  </section>
+
+  <section id="recall">
+    <h2>٧. إن تذكّرت سبع جمل فقط</h2>
+    <ol>
+      <li><span class="en">Container</span> = عملية + <span class="en">namespaces</span> + <span class="en">cgroups</span>، لا آلة افتراضية مصغّرة.</li>
+      <li><span class="en">Image</span> غير قابلة للتغيير؛ <span class="en">Container</span> = صورة + <span class="en">writable layer</span>.</li>
+      <li><code>docker run</code> = <code>create</code> ثم <code>start</code>.</li>
+      <li>العميل يرسل طلب <span class="en">API</span>؛ الـ daemon هو من ينفّذ، وبدونه لا تعمل أوامر الفحص.</li>
+      <li><code>pause</code> يجمّد العملية، <code>stop</code> ينهيها، و<code>rm</code> يحذف الكائن نفسه.</li>
+      <li><span class="en">Exited</span> تحفظ بياناتك؛ <span class="en">Removed</span> تمحوها.</li>
+      <li><span class="en">Tag</span> يتحرك، <span class="en">Digest</span> ثابت.</li>
+    </ol>
+    <p class="cite">للتفاصيل الكاملة والرسوم التفاعلية، ارجع إلى <a href="../lessons/0001-containerization-fundamentals.html">الدرس ٠١</a> و<a href="../lessons/0002-container-lifecycle.html">الدرس ٠٢</a>. وللمصادر الأصلية، راجع <a href="../RESOURCES.md">RESOURCES.md</a>.</p>
+  </section>
+
+  <footer>
+    صفحة مراجعة واحدة للدرسين ٠١ و٠٢. التالي: الدرس ٠٣ — الصور والطبقات و<span class="en">build cache</span>.
+  </footer>
+</main>
+</body>
+</html>

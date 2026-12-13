@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "6af2a627-7930-447b-ba29-f3f8860ada2a",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "D:\\learning_concepts\\docker_learning\\.archify\\lifecycle-container-state-transitions-20261130-173508\\candidate.json",
+  "output": "D:\\learning_concepts\\docker_learning\\.archify\\lifecycle-container-state-transitions-20261130-173508\\container-state-transitions.html",
+  "specification": {
+    "sha256": "68bf768a84b16eca76e61ca61f8a0001259844949d48df39078f3b33857755b6",
+    "bytes": 4814
+  },
+  "artifact": {
+    "sha256": "12e53dbaf5ea95edc7672173866d2e4b13c9cb264d9020d3d6f6697a149ccfd5",
+    "bytes": 940286
+  }
+}

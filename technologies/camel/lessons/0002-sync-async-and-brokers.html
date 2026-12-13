@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 0002 — المتزامن وغير المتزامن والـ brokers</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script src="../assets/theme.js" defer></script>
+<script src="../assets/quiz.js" defer></script>
+</head>
+<body>
+<header class="lesson-head">
+  <button class="theme-toggle" data-theme-toggle type="button">فاتح / داكن</button>
+  <p class="kicker"><span dir="ltr">Apache Camel · Phase 1 · Lesson 0002</span></p>
+  <h1>المتزامن وغير المتزامن — ومتى يكون الـ broker هو الجواب كله</h1>
+  <p class="subtitle">السؤال ليس «أي نمط أفضل؟» بل: هل يحتاج المُرسِل جواباً الآن؟ وهل يجب أن تنجو الرسالة من إعادة التشغيل؟</p>
+</header>
+
+<div class="win">
+  <strong>المكسب الملموس:</strong> بنهاية هذا الدرس تأخذ تكاملاً حقيقياً وتحدّد له النمط في دقيقتين: نداء متزامن،
+  أو حدث (<span class="en">event</span>) عبر <span class="en">broker</span>، أو <span class="en">request/reply</span>
+  فوق <span class="en">broker</span>، أو قناة داخل الـ <span class="en">JVM</span>.
+  وستعرف أيضاً ما الذي لا يشتريه الـ <span class="en">broker</span> لك، حتى لا تبني عليه أمناً زائفاً.
+</div>
+
+<h2>١. تكاملان في المنصة نفسها، ونمطان مختلفان</h2>
+<p>
+  <em>سيناريو تمثيلي مركّب:</em> منصة دفع فيها مسارَان متجاوران، وكلاهما «يفوتر»:
+</p>
+<ul>
+  <li>
+    <strong>التفويض (<span class="en">authorization</span>):</strong> قبل أن تقبل الخصم، تحتاج قرار المزوّد الآن.
+    لا يمكن أن تُكمل الطلب قبل أن تعرف: موافَق أم مرفوض. الجواب جزء من العمل نفسه.
+  </li>
+  <li>
+    <strong>التسجيل (<span class="en">recording</span>):</strong> بعد نجاح الخصم، يجب أن تُكتب النتيجة في
+    <span class="en">ERP</span> وفي تقارير المحاسبة. لا أحد ينتظر هذه الكتابة: العميل رأى النتيجة بالفعل،
+    والتقرير يمكن أن يتحدّث بعد ثانيتين أو دقيقتين.
+  </li>
+</ul>
+<p>
+  المسارَان يستخدمان الـ <span class="en">payload</span> نفسه تقريباً، لكن متطلباتهما مختلفة جذرياً.
+  الخطأ الشائع أن يختار الفريق نمطاً واحداً «للاتساق» ويطبّقه على الاثنين:
+  فيصبح التفويض غير متزامن — والعميل ينتظر بلا سبب؛ أو يصبح التسجيل متزامناً — وخدمة التقارير
+  تصبح قادرة على إسقاط عملية دفع كاملة إذا تعطّلت.
+</p>
+
+<h2>٢. السؤالان الذان يحدّدان كل شيء</h2>
+<p>
+  «متزامن أم غير متزامن؟» سؤال ناقص، لأنه يخلط بين بُعدين مستقلّين. افصلهما:
+</p>
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr><th>السؤال</th><th>إذا كانت الإجابة نعم</th><th>إذا كانت الإجابة لا</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>هل يحتاج المُرسِل الجواب ليكمل عمله؟</td>
+      <td><span class="en">request/reply</span> — المتصل ينتظر ويستهلك الجواب</td>
+      <td><span class="en">event</span> — المتصل يمضي فوراً</td>
+    </tr>
+    <tr>
+      <td>هل يجب أن تنجو الرسالة من إعادة التشغيل؟</td>
+      <td><span class="en">broker</span> مع <span class="en">durable queue</span></td>
+      <td>قناة داخل الـ <span class="en">JVM</span>: <code>direct:</code> أو <code>seda:</code></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>
+  تقاطع الإجابتين يعطي أربع خانات، وكلها مشروعة:
+</p>
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr><th>ينتظر الجواب</th><th>يحتاج استدامة</th><th>النمط</th><th>مثال</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>نعم</td><td>لا</td><td><span class="en">HTTP call</span></td><td>سؤال مزوّد الضرائب عن مبلغ</td></tr>
+    <tr><td>نعم</td><td>نعم</td><td><span class="en">request/reply over broker</span> (<span class="en">InOut</span>)</td><td>تفويض لا يجوز أن يُفقد أثناء النشر</td></tr>
+    <tr><td>لا</td><td>نعم</td><td><span class="en">event</span> عبر <span class="en">broker</span> (<span class="en">InOnly</span>)</td><td>تسجيل الخصم في <span class="en">ERP</span> والتقارير</td></tr>
+    <tr><td>لا</td><td>لا</td><td><code>direct:</code> أو <code>seda:</code></td><td>خطوة حسابية داخل التطبيق نفسه</td></tr>
+  </tbody>
+</table>
+</div>
+<div class="callout">
+  <strong>ملاحظة على الخانة الثانية:</strong> <span class="en">request/reply</span> فوق <span class="en">broker</span>
+  ليس تناقضاً. المتصل ينتظر فعلاً، لكن الرسالة تسافر عبر وسيط مستدام بدل اتصال مباشر.
+  هذا مكلف ومعقّد، ويُستخدم فقط عندما تحتاج الاثنين معاً: جواباً الآن، وضماناً ضد الفقد.
+</div>
+
+<h2>٣. ثمن الانتظار: الاقتران الزمني</h2>
+<p>
+  عندما ينتظر المُرسِل، يصبح وجوده مرتبطاً بوجود الطرف الآخر. هذا ما يسمّى
+  <span class="en">temporal coupling</span>: الخدمتان يجب أن تكونا حيّتين في اللحظة نفسها.
+</p>
+<p>
+  والانتظار لا يجمع الاحتمالات، بل يضربها. إن كانت كل خدمة في السلسلة متاحة
+  <span class="en">99.9%</span>، فسلسلة من ثلاث خدمات تعطي تقريباً
+  <code>0.999³ = 0.997</code> أي <span class="en">99.7%</span>؛ وخمس خدمات تعطي
+  <span class="en">99.5%</span>. <span class="small">(حساب توضيحي يفترض استقلال الأعطال — وهو افتراض غير واقعي غالباً، لكنه يبيّن الاتجاه.)</span>
+</p>
+<p>
+  وهناك ضرر ثانٍ: إعادة المحاولة. عندما تتباطأ خدمة مسوّدة، يعيد المتصل المحاولة، فتزيد الحمولة على
+  الخدمة المتعبة نفسها. «إعادة المحاولة» ليست مجاناً، وهي ليست علاجاً لتأخّر بنيوي.
+</p>
+<p>
+  اللامتزامن يقطع هذا الاقتران: توفّر المُرسِل لم يعد يعتمد على المستهلك. لكنه ينقل الثمن إلى مكان آخر:
+  <strong>الاتساق النهائي</strong> (<span class="en">eventual consistency</span>). عليك أن تصمّم لواجهة
+  تقول «لم يكتمل بعد» بدل أن تفترض «اكتمل»، وأن يكون المستهلك <span class="en">idempotent</span>
+  لأن الرسالة قد تصل أكثر من مرة.
+</p>
+
+<h2>٤. شجرة القرار</h2>
+<figure class="diagram wide">
+  <a href="../../../.archify/workflow-interaction-style-20261214-004031/interaction-style.html">
+    <img class="only-dark" src="../assets/diagrams/interaction-style-dark.svg" alt="شجرة قرار: هل يحتاج المتصل الجواب الآن؟ نعم يقود إلى HTTP call، ولا يقود إلى سؤال الاستدامة: نعم ينشر إلى queue عبر broker، ولا يستخدم direct أو seda داخل JVM.">
+    <img class="only-light" src="../assets/diagrams/interaction-style.svg" alt="شجرة قرار: هل يحتاج المتصل الجواب الآن؟ نعم يقود إلى HTTP call، ولا يقود إلى سؤال الاستدامة: نعم ينشر إلى queue عبر broker، ولا يستخدم direct أو seda داخل JVM.">
+  </a>
+  <figcaption>
+    <strong>كيف تقرأ هذا:</strong> ابدأ من اليسار («<span class="en">Business step</span>») واتبع سؤالاً واحداً في كل مرة.
+    اللون يمثّل الدور: الأزرق للخدمة، والبنفسجي لقناة الرسائل.
+    <ol>
+      <li><strong>«هل تحتاج الجواب الآن؟»</strong> إن كانت الإجابة نعم، فالمتصل لا يستطيع المتابعة بدون الرد.</li>
+      <li><strong>نعم:</strong> <span class="en">HTTP call</span> مع <span class="en">timeout</span> وميزانية إعادة محاولة محدودة. المتصل محجوب خلال ذلك.</li>
+      <li><strong>لا:</strong> انتقل للسؤال الثاني — هل يجب أن تنجو الرسالة من إعادة التشغيل؟</li>
+      <li><strong>نعم:</strong> انشر إلى <span class="en">queue</span> عبر <span class="en">broker</span>، ثم يستهلكها طرف آخر ويكمل بعد إتمام العمل.</li>
+      <li><strong>لا:</strong> استخدم <code>direct:</code> أو <code>seda:</code> داخل الـ <span class="en">JVM</span> نفسه — أرخص وأسرع، وبلا استدامة.</li>
+    </ol>
+    <strong>الخلاصة:</strong> كل مسار في الشكل صحيح لنيّته؛ الخطأ هو استخدام مسار واحد لكل النيّات.
+    لاحظ أن قرار الـ <span class="en">broker</span> يأتي من متطلب الاستدامة، لا من الرغبة في «حداثة التصميم».
+  </figcaption>
+</figure>
+
+<h2>٥. ماذا يشتري الـ broker فعلاً — وما لا يشتريه</h2>
+<p>
+  الـ <span class="en">broker</span> ليس سحراً، وله عقد محدّد. ما يقدّمه:
+</p>
+<ul>
+  <li><strong>الاستدامة:</strong> يحفظ الرسالة على القرص بشرط ضبط الـ <span class="en">queue</span> والرسالة كـ <span class="en">durable</span>/<span class="en">persistent</span>. الإعداد الافتراضي في بعض الـ brokers لا يفعل ذلك.</li>
+  <li><strong>الفصل:</strong> المُنتِج لا يعرف من يستهلك، ولا كم مستهلكاً يوجد.</li>
+  <li><strong>الاستيعاب:</strong> يخزّن الفائض في <span class="en">backlog</span> عندما يكون المستهلك أبطأ من المنتِج.</li>
+  <li><strong>إعادة التسليم:</strong> إذا لم يُعتمد (<span class="en">ack</span>) الرسالة، يعيد الـ broker تسليمها — وهذا أصل ضمان <span class="en">at-least-once</span>.</li>
+</ul>
+<div class="callout warn">
+  <strong>وما لا يشتريه لك:</strong>
+  <ul>
+    <li><strong><span class="en">exactly-once</span>:</strong> الضمان الواقعي هو <span class="en">at-least-once</span>، والتكرار نتيجة طبيعية لإعادة التسليم.</li>
+    <li><strong><span class="en">idempotency</span>:</strong> الـ broker يسلّم؛ لا يمنع تنفيذ الأثر مرتين. هذا عمل مستهلكك.</li>
+    <li><strong>نجاح العمل:</strong> الـ <span class="en">ack</span> يعني «استلمت وعالجت حسب سياستي»، لا «نجح الخصم في النظام النهائي».</li>
+    <li><strong>الترتيب:</strong> قد يضيع الترتيب بمجرد وجود مستهلكين متعددين على القناة نفسها.</li>
+  </ul>
+</div>
+
+<h2>٦. أين يقع Camel من كل هذا</h2>
+<p>
+  Camel <strong>لا يجعل شيئاً غير متزامن من تلقاء نفسه</strong>. النمط يأتي من الـ
+  <span class="en">endpoint</span> الذي تختاره: الـ <span class="en">URI scheme</span> هو الذي يحدّد
+  التوقيت والاستدامة. هذا أهم سطر في الدرس.
+</p>
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr><th>الـ endpoint</th><th>التوقيت</th><th>الاستدامة</th><th>الاستخدام المعتاد</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>direct:name</code></td>
+      <td>الخيط نفسه، بلا <span class="en">threading</span>، والمستهلك يُنادى مباشرة</td>
+      <td>لا شيء</td>
+      <td>ربط <span class="en">routes</span> داخل التطبيق نفسه</td>
+    </tr>
+    <tr>
+      <td><code>seda:name</code></td>
+      <td>خيط منفصل عبر <span class="en">BlockingQueue</span></td>
+      <td>لا شيء — تُفقد عند إنهاء الـ <span class="en">JVM</span></td>
+      <td>تخفيف عمل داخل التطبيق نفسه</td>
+    </tr>
+    <tr>
+      <td><code>jms:queue:name</code></td>
+      <td>حسب الـ <span class="en">exchange pattern</span>: إرسال أو انتظار رد</td>
+      <td>نعم، إذا كان الـ <span class="en">broker</span> والـ <span class="en">queue</span> مضبوطين للاستدامة</td>
+      <td>تكامل بين خدمات وعمليات</td>
+    </tr>
+    <tr>
+      <td><code>http:</code> / <code>https:</code></td>
+      <td>نداء شبكي متزامن</td>
+      <td>لا شيء</td>
+      <td>واجهة خارجية تحتاج جوابها الآن</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>
+  و<b>نمط الـ <span class="en">exchange</span></b> هو العقد بين الـ route والـ endpoint:
+</p>
+<ul>
+  <li><code>InOnly</code> = رسالة حدث، بلا رد متوقّع. وهو الافتراضي في مكوّنات مثل <span class="en">JMS</span> و<span class="en">File</span> و<span class="en">SEDA</span>.</li>
+  <li><code>InOut</code> = <span class="en">request/reply</span>. مع <span class="en">JMS</span> ينشئ Camel <span class="en">temporary queue</span> للرد، ويضبط <code>JMSReplyTo</code> و<code>JMSCorrelationID</code>، ثم يربط الرد بطلبه.</li>
+  <li>مع <code>direct:</code> لا أثر عملي للنمط على الإرسال: المكوّن ينفّذ في الخيط نفسه دائماً، فالمتصل ينتظر على أي حال.</li>
+  <li>تغيير النمط من الـ <span class="en">consumer endpoint</span> يكون عبر <code>exchangePattern</code> في الـ <span class="en">URI</span> داخل <code>from</code> فقط؛ ومن داخل الـ route عبر <code>setExchangePattern</code>.</li>
+</ul>
+<p class="small">
+  أرقام <code>seda:</code> الافتراضية مهمة عملياً: سعة <span class="en">queue</span> = <span class="en">1000</span>،
+  وخيط مستهلك واحد، وعند امتلاء الطابور يُرمى استثناء إلا إذا فعّلت <code>blockWhenFull</code>.
+  أي أن <code>seda:</code> غير المتزامن لا يعني «معالجة متوازية» تلقائياً.
+</p>
+
+<h2>٧. الكود: النمطان بالـ Java والـ YAML</h2>
+<p>
+  المقطعان <strong>توضيحيان</strong> ولا يُنفَّذان في هذا الدرس. الـ route القابل للتشغيل يبدأ في المرحلة الثانية.
+  ولاحظ أننا نستخدم <code>jms:</code> كمثال على النقل المستدام؛ إعداد <span class="en">ConnectionFactory</span>
+  وخصائص <span class="en">RabbitMQ</span> يُتحقّق منها في المرحلة السابعة، لا تُخمَّن هنا.
+</p>
+
+<h3>الحدث: المتصل يتوقّف عند الـ broker</h3>
+<pre><code>@Component
+public class ChargeRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() {
+        from("direct:charge")
+            .routeId("charge-publish")
+            .setExchangePattern(ExchangePattern.InOnly)
+            .to("jms:queue:charge.created");
+
+        from("jms:queue:charge.created")
+            .routeId("charge-record")
+            .bean(ChargeLedger.class)          // business logic, Spring bean
+            .to("jms:queue:charge.recorded");
+    }
+}</code></pre>
+<p>
+  سطر واحد هو الذي جعل هذا حدثاً: <code>setExchangePattern(ExchangePattern.InOnly)</code>.
+  و<code>jms:</code> هو الذي جعله قابلاً للنجاة من إعادة التشغيل. غيّر الـ scheme إلى
+  <code>direct:</code> وسيعمل الكود نفسه — لكن الاستدامة تختفي.
+</p>
+
+<h3>الطلب والجواب: المتصل ينتظر النتيجة</h3>
+<pre><code>from("direct:charge-sync")
+    .routeId("charge-authorize")
+    .setExchangePattern(ExchangePattern.InOut)
+    .to("jms:queue:charge.authorize")
+    .log("authorization result: ${body}")
+    .choice()
+        .when(header("authorized").isEqualTo(true))
+            .to("direct:capture")
+        .otherwise()
+            .to("direct:decline")
+    .end();</code></pre>
+<p>
+  هنا ينتظر الـ route فعلاً حتى يصل الرد إلى الـ <span class="en">temporary queue</span>، ثم يكمّل بالقرار.
+  لاحظ ما لم يحدث: القرار نفسه (موافقة أم رفض) بقي في الـ route كتوجيه، أما قواعد الأهلية والحدود
+  فمكانها الـ <span class="en">Spring service</span>.
+</p>
+
+<h3>نفس المسار في الـ YAML DSL</h3>
+<pre><code>- route:
+    id: charge-publish
+    from:
+      uri: direct:charge
+      steps:
+        - setExchangePattern:
+            pattern: InOnly
+        - to:
+            uri: jms:queue:charge.created
+
+- route:
+    id: charge-record
+    from:
+      uri: jms:queue:charge.created
+      steps:
+        - bean: chargeLedger
+        - to:
+            uri: jms:queue:charge.recorded</code></pre>
+<div class="callout">
+  <strong>ما الذي يجب أن يسأله المراجع عن هذا الـ route؟</strong>
+  <ul>
+    <li>ما مهلة انتظار الرد في مسار <code>InOut</code>؟ وماذا يحدث عند انتهائها؟</li>
+    <li>هل <code>ChargeLedger</code> <span class="en">idempotent</span>؟ الرسالة قد تصل مرتين.</li>
+    <li>أين يذهب ما فشل نهائياً؟ لا يوجد مسار <span class="en">dead letter</span> بعد.</li>
+  </ul>
+</div>
+
+<h2>٨. أخطاء شائعة</h2>
+<ul>
+  <li><strong>«الـ broker يعني غير متزامن».</strong> لا: <span class="en">InOut</span> فوق <span class="en">broker</span> ينتظر، والـ <span class="en">broker</span> مجرّد ناقل مستدام.</li>
+  <li><strong>استخدام <code>seda:</code> كأنه <span class="en">broker</span>.</strong> لا نجاة عند إعادة التشغيل، والطابور داخل الـ <span class="en">CamelContext</span> نفسه فقط.</li>
+  <li><strong>بناء على <span class="en">at-least-once</span> بلا <span class="en">idempotency</span>.</strong> التكرار ليس حالة نادرة؛ هو سلوك متوقّع.</li>
+  <li><strong>سلسلة متزامنة طويلة.</strong> كل قفزة جديدة تخفض التوفّر وتضيف زمن انتظاراً لا يتحمّله المستخدم.</li>
+  <li><strong>نسيان الـ <span class="en">timeout</span>.</strong> نداء بلا مهلة يمكن أن يعلّق خيطاً إلى الأبد.</li>
+  <li><strong>اعتبار الـ <span class="en">ack</span> نجاحاً للعمل.</strong> الـ <span class="en">ack</span> يثبت الاستلام، لا النتيجة النهائية.</li>
+</ul>
+
+<h2>٩. عادات تستحق التكوين الآن</h2>
+<ul>
+  <li><strong>ابدأ بالسؤالين</strong> قبل اختيار أي تقنية: هل يوجد انتظار؟ وهل توجد استدامة مطلوبة؟</li>
+  <li><strong>مهلة لكل نداء متزامن</strong>، وميزانية إعادة محاولة محدودة، وسلوك واضح عند فشل الاثنين.</li>
+  <li><strong>افترض التكرار.</strong> لكل مستهلك مفتاح <span class="en">idempotency</span> مستمد من هوية الرسالة، لا من وقت الوصول.</li>
+  <li><strong>لا تنشر داخل المعاملة مباشرة.</strong> استخدم <span class="en">outbox</span> إن كان عليك الجمع بين تغيير قاعدة البيانات وإرسال حدث.</li>
+  <li><strong>سمِّ الـ routes واربطها بـ <span class="en">correlation ID</span></strong> في الـ <span class="en">headers</span>، لتتبع الرحلة عبر الوسيط.</li>
+  <li><strong>خطّط للفشل النهائي:</strong> إلى أين تذهب الرسالة بعد استنفاد المحاولات؟ الجواب ليس «تُسجَّل في الـ <span class="en">log</span>».</li>
+</ul>
+
+<h2>١٠. تمارين — تصميم، لا كود</h2>
+<ol>
+  <li>
+    <strong>صنّف بالسؤالين (10 دقائق).</strong> لكل حالة: هل يوجد انتظار؟ هل توجد استدامة مطلوبة؟ ثم اختر النمط:
+    <br>(أ) شاشة تعرض رصيد العميل قبل إتمام التحويل؛
+    <br>(ب) إشعار فريق المخاطر بكل عملية تتجاوز حدّاً معيناً؛
+    <br>(ج) استدعاء بوابة دفع لا يجوز أن يُفقد حتى لو أُعيد نشر الخدمة أثناء الطلب؛
+    <br>(د) حساب عمولة داخل الطلب نفسه، بلا أي اتصال خارجي.
+  </li>
+  <li>
+    <strong>احسب (5 دقائق).</strong> سلسلة من أربع خدمات، كل واحدة <span class="en">99.9%</span>.
+    ما التوفّر التقريبي للسلسلة؟ ثم: أي قفزة تحذفها أولاً، ولماذا؟
+  </li>
+  <li>
+    <strong>ابحث عن التكرار (10 دقائق).</strong> مستهلك يقرأ من <code>jms:queue:charge.created</code>،
+    ويكتب قيداً في قاعدة البيانات، ثم يُعتمد. أعِد سيناريو: مات الـ <span class="en">JVM</span> بعد الكتابة وقبل الاعتماد.
+    ماذا سيحدث؟ وكيف تمنع قيداً مزدوجاً؟
+  </li>
+  <li>
+    <strong>اقرأ الـ route (10 دقائق).</strong> في §٧، حدّد: أي سطر جعل المسار حدثاً؟ أي جزء جعله مستداماً؟
+    وما الذي يحدث للمستهلك إذا رفض <code>ChargeLedger</code> الرسالة باستثناء دائم؟
+  </li>
+</ol>
+<p class="small">
+  أرسل إجاباتك للوكيل قبل الدرس 0003. إن لم تُجب عن تمرين الدرس 0001 (تصنيف التكاملات الأربعة)،
+  فالتمرين الأول هنا يغطّيه — أرسلهما معاً.
+</p>
+
+<h2>١١. اختبر فهمك</h2>
+
+<div class="quiz" data-quiz>
+  <p class="q">١. متى تحتاج <span class="en">request/reply</span>؟</p>
+  <div class="options">
+    <button class="opt">عندما يكفي تسجيل الحدث</button>
+    <button class="opt" data-correct="true">عندما يعتمد المتصل على الرد</button>
+    <button class="opt">عندما نحتاج توفيراً أكبر</button>
+  </div>
+  <p class="feedback">إن كان القرار التالي في العمل يعتمد على قيمة الرد، فالمتصل يجب أن ينتظر — سواء عبر <span class="en">HTTP</span> أو <span class="en">InOut</span> فوق <span class="en">broker</span>.</p>
+</div>
+
+<div class="quiz" data-quiz>
+  <p class="q">٢. ماذا يحدث لرسائل <code>seda:</code> عند إنهاء الـ <span class="en">JVM</span>؟</p>
+  <div class="options">
+    <button class="opt" data-correct="true">تُفقد ولا تُستعاد</button>
+    <button class="opt">تعود إلى الـ broker</button>
+    <button class="opt">تُحفظ على القرص</button>
+  </div>
+  <p class="feedback">توثيق <span class="en">SEDA</span> صريح: لا تنفيذ لأي استدامة أو استعادة إذا انتهت الـ <span class="en">JVM</span> قبل المعالجة. للاستدامة تحتاج <span class="en">JMS</span> أو <span class="en">broker</span> مشابهاً.</p>
+</div>
+
+<div class="quiz" data-quiz>
+  <p class="q">٣. ما الذي لا يضمنه الـ <span class="en">broker</span>؟</p>
+  <div class="options">
+    <button class="opt">استيعاب الفائض في طابور</button>
+    <button class="opt">إعادة التسليم بعد غياب الـ ack</button>
+    <button class="opt" data-correct="true">منع تنفيذ الأثر مرتين</button>
+  </div>
+  <p class="feedback">الضمان الواقعي <span class="en">at-least-once</span>، أي أن التكرار ممكن. منع الأثر المزدوج مسؤولية المستهلك عبر <span class="en">idempotency</span>، وليس خاصية يمنحها الـ broker.</p>
+</div>
+
+<div class="quiz" data-quiz>
+  <p class="q">٤. في Camel، ما الذي يحدّد التوقيت والاستدامة؟</p>
+  <div class="options">
+    <button class="opt">طول الـ route وعدد خطواته</button>
+    <button class="opt" data-correct="true">الـ URI scheme للـ endpoint</button>
+    <button class="opt">نوع الـ Exchange pattern وحده</button>
+  </div>
+  <p class="feedback">الـ scheme هو الذي يقرّر: <code>direct:</code> في الخيط نفسه، <code>seda:</code> طابور داخل الـ <span class="en">JVM</span>، <code>jms:</code> عبر <span class="en">broker</span>. أما الـ <span class="en">exchange pattern</span> فيحدّد وجود رد متوقّع، لا الاستدامة.</p>
+</div>
+
+<h2>المصادر الأساسية</h2>
+<p>
+  هذه الصفحات الرسمية هي المرجع الذي بُني عليه الدرس:
+</p>
+<ul>
+  <li><a href="https://camel.apache.org/components/4.22.x/direct-component.html">Direct component (4.22.x)</a> — «<span class="en">synchronous invocation</span>»، بلا <span class="en">threading</span>، وداخل الـ <span class="en">CamelContext</span> نفسه.</li>
+  <li><a href="https://camel.apache.org/components/4.22.x/seda-component.html">SEDA component (4.22.x)</a> — <span class="en">BlockingQueue</span> وخيط منفصل، و«لا استدامة ولا استعادة» عند انتهاء الـ <span class="en">JVM</span>.</li>
+  <li><a href="https://camel.apache.org/components/4.22.x/eips/requestReply-eip.html">Request Reply EIP (4.22.x)</a> — <code>InOut</code>، و<span class="en">JMSReplyTo</span> و<span class="en">JMSCorrelationID</span> و<span class="en">temporary queue</span>.</li>
+  <li><a href="https://camel.apache.org/components/4.22.x/eips/event-message.html">Event Message EIP (4.22.x)</a> — <code>InOnly</code> كرسالة حدث أحادية الاتجاه.</li>
+  <li><a href="https://www.enterpriseintegrationpatterns.com/patterns/messaging/RequestReply.html">Request-Reply pattern</a> — التعريف الأصلي، مستقل عن أي تقنية.</li>
+</ul>
+<p class="small">
+  <strong>ما تم التحقق منه:</strong> أوصاف <span class="en">direct</span> و<span class="en">seda</span> والـ
+  <span class="en">EIPs</span> مأخوذة من صفحات Camel 4.22.x الرسمية أعلاه.
+  <strong>ما لم يُتحقّق منه هنا:</strong> خصائص مكوّن <span class="en">RabbitMQ</span> وضبط
+  <span class="en">acknowledgment</span> و<span class="en">dead letter</span> — تُؤجَّل إلى المرحلة السابعة،
+  ولن تُكتب قبل مراجعة صفحة المكوّن الرسمية.
+</p>
+
+<div class="callout">
+  <strong>معيار الإتمام:</strong> أن تأخذ تكاملين من عملك — واحداً يحتاج جواباً الآن وآخر لا يحتاجه —
+  وتشرح اختيار النمط لكل منهما بالسؤالين، وتذكر ما يحدث عند إعادة تشغيل الخدمة في كل حالة.
+  <span class="en">99.7%</span> ليست إجابة كافية وحدها.
+</div>
+
+<nav class="footer-nav">
+  <p>
+    <a href="0001-why-integration-frameworks.html">← الدرس 0001: لماذا توجد أطر التكامل</a> ·
+    <a href="../README.md">نظرة عامة</a> ·
+    <a href="../ROADMAP.md">خارطة الطريق</a> ·
+    <a href="../GLOSSARY.md">المصطلحات</a>
+  </p>
+  <p class="small">
+    التالي: الدرس 0003 — الـ middleware والـ ESB، ومتى تتوقّف عن إضافة Camel.
+    سؤال لم يصل؟ اسأل الوكيل قبل الانتقال؛ الفهم أهم من إكمال الصفحات.
+  </p>
+</nav>
+</body>
+</html>

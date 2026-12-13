@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "97df342f-a792-4437-ab55-42b4c935b71f",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\learning_concepts\\docker_learning\\.archify\\architecture-vm-vs-container-20261130-165258\\candidate.json",
+  "output": "D:\\learning_concepts\\docker_learning\\.archify\\architecture-vm-vs-container-20261130-165258\\vm-vs-container.html",
+  "specification": {
+    "sha256": "a5bb8c4818aaee80f0231710642166144584763aed6454199c56bb57752f8beb",
+    "bytes": 4973
+  },
+  "artifact": {
+    "sha256": "a45f459d08d0eeaf2493906891df43ef5e667e6d6de53d9af150fec343b9cce0",
+    "bytes": 944132
+  }
+}

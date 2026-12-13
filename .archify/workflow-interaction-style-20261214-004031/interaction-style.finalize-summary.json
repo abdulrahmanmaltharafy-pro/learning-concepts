@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\learning_concepts\\.archify\\workflow-interaction-style-20261214-004031\\candidate.json",
+    "sha256": "bab072d72a4a8fad5bcea1de45ed842d52058aa410b40a909cab510564e0354f",
+    "bytes": 4110
+  },
+  "artifact": {
+    "path": "D:\\learning_concepts\\.archify\\workflow-interaction-style-20261214-004031\\interaction-style.html",
+    "sha256": "dba930a255d49b9e45f8b4512c7ddb1a1ccacac419be468833a231911a2441ef",
+    "bytes": 943779
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\learning_concepts\\.archify\\workflow-interaction-style-20261214-004031\\interaction-style.finalize.json",
+    "summaryReceipt": "D:\\learning_concepts\\.archify\\workflow-interaction-style-20261214-004031\\interaction-style.finalize-summary.json",
+    "browserCheckReceipt": "D:\\learning_concepts\\.archify\\workflow-interaction-style-20261214-004031\\interaction-style.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 5316,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

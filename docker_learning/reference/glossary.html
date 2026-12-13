@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مرجع مصطلحات Docker</title>
+  <link rel="stylesheet" href="../assets/course.css">
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <p class="kicker">مرجع سريع للطباعة</p>
+    <h1>مرجع مصطلحات Docker</h1>
+    <p class="cite">نسخة مضغوطة من <a href="../GLOSSARY.md">GLOSSARY.md</a>. المصدر: <a href="../RESOURCES.md">RESOURCES.md</a>.</p>
+  </header>
+
+  <h2>الأساسيات</h2>
+  <figure class="table-figure">
+    <table class="reference-table">
+      <caption>المصطلحات الأساسية</caption>
+      <thead>
+        <tr><th scope="col">المصطلح</th><th scope="col">التعريف</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row"><span class="en">Container</span> — حاوية</th><td>عملية معزولة، لها نظام ملفات ورؤية عمليات وشبكة خاصان، وحدود موارد. تتشارك النواة مع المضيف.</td></tr>
+        <tr><th scope="row"><span class="en">Image</span> — صورة</th><td>حزمة غير قابلة للتغيير: ملفات نظام، <span class="en">runtime</span>، تبعيات، كود، وأمر افتراضي.</td></tr>
+        <tr><th scope="row"><span class="en">Layer</span> — طبقة</th><td>مجموعة تغييرات ملفات تُضاف لتكوين صورة؛ للقراءة فقط.</td></tr>
+        <tr><th scope="row"><span class="en">Writable layer</span> — طبقة قابلة للكتابة</th><td>طبقة خاصة بالحاوية فوق الصورة؛ كل كتابات الحاوية تنتهي هنا.</td></tr>
+        <tr><th scope="row"><span class="en">Registry</span> — سجل صور</th><td>خدمة تخزّن الصور وتوزّعها؛ الافتراضي <span class="en">docker.io</span>.</td></tr>
+        <tr><th scope="row"><span class="en">Repository</span> — مستودع</th><td>مجموعة مسماة من الصور داخل الـ registry، مثل <code>library/node</code>.</td></tr>
+        <tr><th scope="row"><span class="en">Tag</span> — وسم</th><td>اسم صورة داخل المستودع، مثل <code>22-slim</code>.</td></tr>
+        <tr><th scope="row"><span class="en">Digest</span> — بصمة محتوى</th><td>قيمة ثابتة تعرّف محتوى الصورة؛ بخلاف الـ tag الذي يمكن أن يتغير.</td></tr>
+      </tbody>
+    </table>
+  </figure>
+
+  <h2>عزل النواة</h2>
+  <figure class="table-figure">
+    <table class="reference-table">
+      <caption>ميزات عزل النواة</caption>
+      <thead>
+        <tr><th scope="col">المصطلح</th><th scope="col">التعريف</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row"><span class="en">Kernel</span> — نواة</th><td>جزء نظام التشغيل الذي يتواصل مع العتاد؛ تتشاركه كل الحاويات على المضيف.</td></tr>
+        <tr><th scope="row"><span class="en">Namespaces</span> — مساحات الأسماء</th><td>ميزة نواة تجعل العملية ترى عملياتها وشبكتها ونظام ملفاتها الخاص.</td></tr>
+        <tr><th scope="row"><span class="en">cgroups</span> — مجموعات التحكم</th><td>ميزة نواة تضع حدودًا ومحاسبة على الذاكرة وCPU وغيرها.</td></tr>
+        <tr><th scope="row"><span class="en">Virtual machine</span> — آلة افتراضية</th><td>حاسوب محاكى بنواة خاصة؛ عزل أقوى وحجم أكبر من الحاوية.</td></tr>
+        <tr><th scope="row"><span class="en">Hypervisor</span> — مراقب الآلات الافتراضية</th><td>طبقة تحاكي العتاد وتشغّل آلات افتراضية، لكل منها نواة خاصة.</td></tr>
+      </tbody>
+    </table>
+  </figure>
+
+  <h2>Docker Engine</h2>
+  <figure class="table-figure">
+    <table class="reference-table">
+      <caption>مكوّنات Docker Engine</caption>
+      <thead>
+        <tr><th scope="col">المصطلح</th><th scope="col">التعريف</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row"><span class="en">Docker Engine</span></th><td>تقنية حاويات تعمل كتطبيق عميل-خادم.</td></tr>
+        <tr><th scope="row"><span class="en">Docker client</span> — عميل Docker</th><td>أداة <span class="en">docker</span>؛ ترسل أوامر عبر API ولا تشغّل الحاويات بنفسها.</td></tr>
+        <tr><th scope="row"><span class="en">Docker daemon</span> — <span class="en">dockerd</span></th><td>العملية التي تستقبل الطلبات وتدير الصور والحاويات والشبكات والمجلدات.</td></tr>
+        <tr><th scope="row"><span class="en">Docker API</span></th><td>الواجهة التي يتكلم عبرها الـ client مع الـ daemon عبر socket.</td></tr>
+        <tr><th scope="row"><span class="en">containerd</span></th><td>مكوّن يدير دورة حياة الحاوية والصور والطبقات تحت Docker Engine.</td></tr>
+        <tr><th scope="row"><span class="en">OCI</span></th><td>مواصفات مفتوحة لتنسيق الصور وتشغيل الحاويات.</td></tr>
+        <tr><th scope="row"><span class="en">Runtime</span> / <span class="en">runc</span></th><td>المكوّن الذي يبدأ العملية المعزولة؛ <code>runc</code> هو الافتراضي المتوافق مع OCI.</td></tr>
+      </tbody>
+    </table>
+  </figure>
+
+  <h2>دورة حياة الحاوية</h2>
+  <figure class="table-figure">
+    <table class="reference-table">
+      <caption>الحالات والانتقالات</caption>
+      <thead>
+        <tr><th scope="col">المصطلح</th><th scope="col">التعريف</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row"><span class="en">Lifecycle</span> — دورة حياة</th><td>الحالات التي يمرّ بها كائن الحاوية من إنشائه إلى حذفها.</td></tr>
+        <tr><th scope="row"><span class="en">Created</span></th><td>كائن جاهز بلا عملية؛ الـ daemon جهّز الطبقة القابلة للكتابة.</td></tr>
+        <tr><th scope="row"><span class="en">Running</span></th><td>العملية الرئيسية تعمل داخل رؤية معزولة.</td></tr>
+        <tr><th scope="row"><span class="en">Paused</span></th><td>كل العمليات مجمدة عبر <span class="en">freezer cgroup</span> دون إزالة الكائن.</td></tr>
+        <tr><th scope="row"><span class="en">Exited</span></th><td>انتهت العملية وبقي الكائن وبياناته؛ يمكن إعادة تشغيله.</td></tr>
+        <tr><th scope="row"><span class="en">Restarting</span></th><td>إيقاف ثم بدء لنفس الكائن، يدويًا أو عبر <span class="en">restart policy</span>.</td></tr>
+        <tr><th scope="row"><span class="en">Removed</span></th><td>حُذف الكائن والطبقة القابلة للكتابة؛ الصورة باقية.</td></tr>
+        <tr><th scope="row"><code>SIGTERM</code> / <code>SIGKILL</code></th><td>طلب إغلاق يتيح التنظيف، ثم قتل قسري بعد مهلة الانتظار.</td></tr>
+        <tr><th scope="row"><span class="en">Exit code</span> — رمز الخروج</th><td>نتيجة إنهاء العملية؛ صفر للنجاح و137 مثلًا عند قتل الذاكرة.</td></tr>
+        <tr><th scope="row"><code>docker inspect</code></th><td>قراءة بيانات الحاوية الخام، ومنها الحالة ورمز الخروج.</td></tr>
+      </tbody>
+    </table>
+  </figure>
+
+  <footer>
+    <a href="concepts-recap.html">مرجع المفاهيم — مراجعة سريعة</a> ·
+    <a href="../lessons/0001-containerization-fundamentals.html">الدرس ٠١</a> ·
+    <a href="../lessons/0002-container-lifecycle.html">الدرس ٠٢</a>
+  </footer>
+</main>
+</body>
+</html>

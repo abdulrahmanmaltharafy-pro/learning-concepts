@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Mediated Integration — One Layer Instead of Nine Links",
+    "locale": "en",
+    "output": ".archify/architecture-integration-mediation-20261213-232743/integration-mediation.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    { "id": "orders", "type": "backend", "label": "Orders", "sublabel": "order service", "pos": [48, 130], "size": [150, 64] },
+    { "id": "billing", "type": "backend", "label": "Billing", "sublabel": "billing service", "pos": [48, 250], "size": [150, 64] },
+    { "id": "crm", "type": "backend", "label": "CRM", "sublabel": "customer data", "pos": [48, 370], "size": [150, 64] },
+
+    { "id": "hub", "type": "backend", "label": "Integration Layer", "sublabel": "Camel routes", "tag": "6 adapters", "emphasis": true, "pos": [380, 152], "size": [200, 260] },
+
+    { "id": "pay", "type": "external", "label": "Payments", "sublabel": "card gateway", "pos": [748, 130], "size": [150, 64] },
+    { "id": "erp", "type": "external", "label": "ERP", "sublabel": "finance system", "pos": [748, 250], "size": [150, 64] },
+    { "id": "notify", "type": "external", "label": "Notifications", "sublabel": "email / SMS", "pos": [748, 370], "size": [150, 64] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Internal systems", "wraps": ["orders", "billing", "crm"], "pad": 40 },
+    { "kind": "region", "label": "External providers", "wraps": ["pay", "erp", "notify"], "pad": 40 }
+  ],
+  "connections": [
+    { "id": "in-orders", "from": "orders", "to": "hub", "label": "REST/JSON", "emphasis": true, "route": "straight" },
+    { "id": "in-billing", "from": "billing", "to": "hub", "label": "SOAP/XML", "emphasis": true, "route": "straight" },
+    { "id": "in-crm", "from": "crm", "to": "hub", "label": "SFTP/CSV", "emphasis": true, "route": "straight" },
+    { "id": "out-pay", "from": "hub", "to": "pay", "label": "REST/JSON", "emphasis": true, "route": "straight" },
+    { "id": "out-erp", "from": "hub", "to": "erp", "label": "SOAP/XML", "emphasis": true, "route": "straight" },
+    { "id": "out-notify", "from": "hub", "to": "notify", "label": "SMTP", "emphasis": true, "route": "straight" }
+  ],
+  "cards": [
+    { "dot": "rose", "title": "The problem it replaces", "items": ["3 internal systems x 3 providers = 9 links", "Each pair needs its own protocol and format mapping", "Every new system multiplies the work"] },
+    { "dot": "cyan", "title": "What the layer buys", "items": ["3 + 3 = 6 links instead of 9, and no crossings", "Protocol and format handled once per endpoint", "Routing, retries and logging live in one place"] },
+    { "dot": "emerald", "title": "Camel's role", "items": ["A route is from(endpoint), then steps, then to(endpoint)", "Runs inside your Spring Boot app, not as a server", "A broker is optional, never required"] }
+  ]
+}

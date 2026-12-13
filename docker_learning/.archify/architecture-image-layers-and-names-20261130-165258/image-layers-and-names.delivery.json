@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "c7bcd8f8-b64e-4f94-9088-1eba5ad0004f",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\learning_concepts\\docker_learning\\.archify\\architecture-image-layers-and-names-20261130-165258\\candidate.json",
+  "output": "D:\\learning_concepts\\docker_learning\\.archify\\architecture-image-layers-and-names-20261130-165258\\image-layers-and-names.html",
+  "specification": {
+    "sha256": "406f45dde79d55479942a33bc6b37b11afdbd37c9b356e35f95078ba3186d00a",
+    "bytes": 4839
+  },
+  "artifact": {
+    "sha256": "5786f9ff950ebbe66a0e898009757130bb466a5af6ec2853ca191dc1c0c2e9a6",
+    "bytes": 944773
+  }
+}

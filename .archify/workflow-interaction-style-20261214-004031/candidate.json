@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Choosing an Interaction Style",
+    "subtitle": "Two questions decide the transport, not fashion",
+    "locale": "en",
+    "output": ".archify/workflow-interaction-style-20261214-004031/interaction-style.html",
+    "quality_profile": "showcase"
+  },
+  "lanes": [
+    { "id": "caller", "label": "Questions the caller must answer" },
+    { "id": "sync", "label": "Synchronous path" },
+    { "id": "broker", "label": "Broker path" },
+    { "id": "injvm", "label": "In-JVM path" }
+  ],
+  "phases": [
+    { "id": "decide", "label": "Decide", "fromCol": 0, "toCol": 2 },
+    { "id": "deliver", "label": "Pick the transport", "fromCol": 3, "toCol": 5, "variant": "emphasis" }
+  ],
+  "mainPath": ["start", "ask-now", "ask-durable", "publish", "consume", "ack"],
+  "nodes": [
+    { "id": "start", "lane": "caller", "col": 0, "type": "external", "label": "Business step", "sublabel": "charge, notify, reconcile" },
+    { "id": "ask-now", "lane": "caller", "col": 1, "type": "backend", "label": "Need the answer now?", "sublabel": "the next step depends on it" },
+    { "id": "ask-durable", "lane": "caller", "col": 2, "type": "backend", "label": "Survive a restart?", "sublabel": "crash, deploy, power loss" },
+
+    { "id": "call", "lane": "sync", "col": 2, "type": "backend", "label": "HTTP call", "sublabel": "timeout and retry budget" },
+    { "id": "apply", "lane": "sync", "col": 3, "type": "backend", "label": "Use the result", "sublabel": "caller blocked meanwhile" },
+
+    { "id": "publish", "lane": "broker", "col": 3, "type": "messagebus", "label": "Publish to queue", "sublabel": "JMS or RabbitMQ", "emphasis": true },
+    { "id": "consume", "lane": "broker", "col": 4, "type": "backend", "label": "Consumer processes", "sublabel": "separate service or thread" },
+    { "id": "ack", "lane": "broker", "col": 5, "type": "backend", "label": "Commit, then ack", "sublabel": "at-least-once delivery" },
+
+    { "id": "injvm", "lane": "injvm", "col": 3, "type": "messagebus", "label": "direct: or seda:", "sublabel": "same JVM only" },
+    { "id": "lost", "lane": "injvm", "col": 4, "type": "backend", "label": "Lost on restart", "sublabel": "no durability guaranteed" }
+  ],
+  "edges": [
+    { "id": "step-question", "from": "start", "to": "ask-now", "role": "main" },
+    { "id": "answer-now", "from": "ask-now", "to": "call", "label": "yes: wait for it", "variant": "emphasis", "role": "main" },
+    { "id": "no-wait", "from": "ask-now", "to": "ask-durable", "label": "no: hand it off", "role": "branch" },
+    { "id": "call-apply", "from": "call", "to": "apply", "role": "main" },
+    { "id": "durable-yes", "from": "ask-durable", "to": "publish", "label": "yes", "variant": "emphasis", "role": "main" },
+    { "id": "durable-no", "from": "ask-durable", "to": "injvm", "label": "no", "variant": "dashed", "role": "branch" },
+    { "id": "publish-consume", "from": "publish", "to": "consume", "label": "deliver", "role": "main" },
+    { "id": "consume-ack", "from": "consume", "to": "ack", "label": "side effect done", "role": "main" },
+    { "id": "injvm-lost", "from": "injvm", "to": "lost", "variant": "dashed", "role": "branch" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "The two questions",
+      "items": [
+        "Need the answer now: the caller cannot continue without it",
+        "Survive a restart: a crash must not lose the work",
+        "Both answers are about requirements, not about style"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "What each answer costs",
+      "items": [
+        "Waiting adds latency and time coupling between services",
+        "A broker adds a hop, a deployment and duplicate delivery",
+        "In-JVM queues are the cheapest and the least durable"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Camel's role",
+      "items": [
+        "The URI scheme picks the transport: jms: versus seda: versus http:",
+        "Camel never makes a message durable by itself",
+        "InOnly is the event, InOut is the request reply"
+      ]
+    }
+  ]
+}

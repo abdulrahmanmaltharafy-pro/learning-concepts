@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الدرس ٠١ — أساسيات الحاويات</title>
+  <link rel="stylesheet" href="../assets/course.css">
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <p class="kicker">الدرس ٠١ · Containerization Fundamentals</p>
+    <h1>ما الذي تحلّه الحاويات؟</h1>
+    <p class="cite">هدف هذا الدرس: أن تستطيع شرح المشكلة، والفرق بين <span class="en">container</span> و<span class="en">VM</span>، وماذا يضيف <span class="en">Docker</span> فوق نواة Linux. المدة: نحو ١٠ دقائق.</p>
+  </header>
+
+  <section>
+    <h2>١. المشكلة: «يعمل عندي، لا يعمل عندك»</h2>
+    <p>
+      تخيّل تطبيق <span class="en">ASP.NET Core</span> يعمل عندك على <span class="en">.NET 8</span>، لكن سيرفر الاختبار يملك <span class="en">.NET 6</span>، وسيرفر الإنتاج يملك مكتبات نظام مختلفة. الكود نفسه، لكن النتيجة تختلف. هذه هي المشكلة التي تحلّها الحاويات: أن تُغلّف التطبيق مع كل ما يحتاجه، فيعمل بالطريقة ذاتها على أي آلة تملك <span class="en">Docker</span>.
+      <a class="cite" href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/">[Docker Learn: What is a container?]</a>
+    </p>
+    <p>
+      في النشر التقليدي تثبّت <span class="en">runtime</span> والتبعيات يدويًا على المضيف. لو احتاج مشروعٌ آخر إصدارًا أقدم من نفس الـ runtime، تصبح لديك مشكلة تضارب على نفس الآلة. الحاوية تسمح للاثنين بالعمل جنبًا إلى جنب دون أن يعرف أحدهما وجود الآخر.
+    </p>
+    <div class="note">
+      <strong>ربط بخلفيتك:</strong> في <span class="en">.NET</span> تفصل بين الكود وبيئة التنفيذ عبر <span class="en">runtime</span> وملفات التكوين. الحاوية تدفع هذا الفصل خطوة أبعد: بيئة التنفيذ نفسها تصبح جزءًا من الحزمة، لا شيئًا تثبّته على المضيف.
+    </div>
+  </section>
+
+  <section>
+    <h2>٢. الحاوية مقابل الآلة الافتراضية</h2>
+    <p>
+      <strong>الآلة الافتراضية (<span class="en">virtual machine</span>)</strong> تتظاهر بكونها حاسوبًا كاملًا: لكل VM نظام تشغيل ضيف الخاص بها، و<strong>نواة (<span class="en">kernel</span>) خاصة بها</strong>، فوق <span class="en">hypervisor</span>. لذلك إقلاعها بطيء وحجمها كبير، لكن عزلها قوي لأن الفاصل بينها وبين غيرها هو عتاد محاكى.
+    </p>
+    <p>
+      <strong>الحاوية</strong> ليست حاسوبًا محاكى؛ إنها <strong>عملية (<span class="en">process</span>) عادية تعمل بمعزل</strong>. تحصل على نظام ملفات خاص، ورؤية خاصة للعمليات والشبكات وhostname، وحدود قابلة للضبط على الذاكرة و<span class="en">CPU</span>. لكنها <strong>تتشارك نواة المضيف</strong> مع بقية الحاويات؛ لا يوجد نظام تشغيل يُقلع داخليًا، لذلك تبدأ في نحو ثانية ويمكن تشغيل كثير منها على نفس الآلة. <a class="cite" href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/">[المصدر]</a>
+    </p>
+    <figure class="table-figure">
+      <table class="compare-table">
+        <caption>مقارنة سريعة</caption>
+        <thead>
+          <tr>
+            <th scope="col">محور المقارنة</th>
+            <th scope="col"><span class="en">VM</span></th>
+            <th scope="col"><span class="en">Container</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">النواة</th><td>نواة ضيف لكل واحدة</td><td>نواة المضيف مشتركة</td></tr>
+          <tr><th scope="row">الإقلاع</th><td>دقائق</td><td>ثوانٍ</td></tr>
+          <tr><th scope="row">الحجم</th><td>كبير (نظام كامل)</td><td>صغير (التطبيق وتبعياته)</td></tr>
+          <tr><th scope="row">العزل</th><td>أقوى (حد <span class="en">hypervisor</span>)</td><td>أخف (حد النواة)</td></tr>
+        </tbody>
+      </table>
+      <figcaption>الخلاصة: لا يستبدل أحدهما الآخر دائمًا؛ السحابة عادةً VM تشغّل عدة حاويات.</figcaption>
+    </figure>
+    <div class="note">
+      <strong>حالتك على Windows:</strong> حاويات Linux تحتاج نواة Linux. لذلك يشغّل <span class="en">Docker Desktop</span> حاوياتك داخل آلة افتراضية صغيرة يديرها هو تلقائيًا. أنت ترى أوامر Docker، لكن النواة التي تتشاركها الحاويات هي نواة تلك الـ VM. <a class="cite" href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/">[المصدر]</a>
+    </div>
+  </section>
+
+  <section>
+    <h2>٣. ماذا يحدث داخليًا؟ (الفكرة فقط)</h2>
+    <p>
+      النواة هي من يوفّر العزل، لا Docker. ميزتان أساسيتان:
+    </p>
+    <ul>
+      <li><strong><span class="en">Namespaces</span></strong> تجعل العملية «ترى» نظامًا خاصًا بها: عملياتها، شبكتها، نظام ملفاتها. هذا مصدر «رؤيتي الخاصة».</li>
+      <li><strong><span class="en">cgroups</span></strong> تضع حدودًا ومحاسبة للموارد: سقف الذاكرة و<span class="en">CPU</span>. هذا مصدر «الحدود التي يمكنك ضبطها».</li>
+    </ul>
+    <p class="cite">
+      توثيق Docker يذكر أن الـ daemon يعتمد على <span class="en">runtime</span> متوافق مع <span class="en">OCI</span> — الافتراضي <span class="en">runc</span> — كواجهة إلى <span class="en">namespaces</span> و<span class="en">cgroups</span> في نواة Linux.
+      <a href="https://docs.docker.com/reference/cli/dockerd/">[dockerd reference]</a>
+      <a href="https://man7.org/linux/man-pages/man7/namespaces.7.html">[namespaces(7)]</a>
+      <a href="https://man7.org/linux/man-pages/man7/cgroups.7.html">[cgroups(7)]</a>
+    </p>
+    <p>
+      سنتعمّق في هذه الآليات في درس لاحق. ما يهم الآن: الحاوية ≠ محاكاة؛ الحاوية = عملية + عزل توفّره النواة.
+    </p>
+  </section>
+
+  <section>
+    <h2>٤. ماذا يضيف Docker إذن؟</h2>
+    <p>
+      <span class="en">Docker Engine</span> تطبيق عميل-خادم:
+    </p>
+    <ul>
+      <li><strong><span class="en">Docker client</span></strong> — أداة <code>docker</code> التي تكتب فيها الأوامر.</li>
+      <li><strong><span class="en">Docker daemon</span> (<code>dockerd</code>)</strong> — العملية طويلة العمر التي تستقبل طلبات <span class="en">Docker API</span> وتدير الصور والحاويات والشبكات والمجلدات.</li>
+      <li><strong><span class="en">APIs</span></strong> — الواجهة التي يتكلم عبرها العميل مع الـ daemon.</li>
+    </ul>
+    <p class="cite">
+      <a href="https://docs.docker.com/engine/">[Docker Engine overview]</a>
+      <a href="https://docs.docker.com/reference/cli/dockerd/">[dockerd reference]</a>
+    </p>
+    <p>
+      كما يضيف Docker حزمًا عملية فوق نواة Linux: صورًا ذات طبقات، سجلات لتوزيعها، أدوات بناء، وواجهة موحّدة لإدارة الشبكات والتخزين. تحت السطح، يتولّى <span class="en">containerd</span> و<span class="en">runc</span> تشغيل الحاوية فعليًا وفق مواصفات <span class="en">OCI</span>. <a class="cite" href="https://opencontainers.org/">[Open Container Initiative]</a>
+    </p>
+  </section>
+
+  <section class="visual-maps">
+    <h2>٤ب. الخرائط البصرية: سير العمل وتفاعل المفاهيم</h2>
+    <p class="cite">
+      الرسوم نفسها بالإنجليزية، لكن طريقة قراءتها وشروحها بالعربية. اضغط أي مكوّن لعرض شرحه، ثم اقرأ خطوات سير العمل وجدول التفاعلات تحت كل رسم.
+    </p>
+
+    <div class="diagram-grid">
+      <figure class="diagram-card">
+        <iframe
+          src="../.archify/architecture-docker-command-path-20261130-165258/docker-command-path.html?theme=dark"
+          title="Docker command path: client, daemon, containerd, runc, kernel"
+          data-theme-sync loading="lazy"></iframe>
+        <figcaption>
+          <a href="../.archify/architecture-docker-command-path-20261130-165258/docker-command-path.html?theme=dark" data-theme-sync target="_blank" rel="noopener">Docker command path</a>
+          — client <span class="en">→</span> daemon <span class="en">→</span> containerd <span class="en">→</span> OCI runtime <span class="en">→</span> kernel <span class="en">→</span> container.
+        </figcaption>
+        <div class="diagram-notes">
+          <h3>كيف يتدفق العمل في الرسم</h3>
+          <ol>
+            <li>تكتب أمرًا مثل <code>docker run ...</code> في الطرفية، فيستقبل <span class="en">Docker client</span> الأمر.</li>
+            <li>يحوّل العميل الأمر إلى طلب <span class="en">Docker API</span> عبر socket ويرسله إلى <span class="en">daemon</span>.</li>
+            <li>الـ daemon يقرأ الصورة وطبقاتها من <span class="en">local image store</span>، أو يسحبها من registry إن لم تكن موجودة.</li>
+            <li>الـ daemon يطلب من <span class="en">containerd</span> إنشاء حاوية، ويتولّى containerd دورة حياتها.</li>
+            <li>containerd يسلّم مواصفات <span class="en">OCI</span> إلى <span class="en">runc</span>، فيطلب runc من النواة إنشاء مساحات أسماء وتطبيق حدود cgroups.</li>
+            <li>النواة تمنح العملية رؤية معزولة وحدود موارد، فتظهر الحاوية كعملية تعمل.</li>
+          </ol>
+          <div class="table-figure interaction-table">
+            <table>
+              <caption>كيف تتفاعل المكوّنات</caption>
+              <thead>
+                <tr><th scope="col">من</th><th scope="col">إلى</th><th scope="col">ما الذي ينتقل؟</th><th scope="col">لماذا يهم؟</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><span class="en">client</span></th><td><span class="en">daemon</span></td><td>طلب Docker API</td><td>يفسّر لماذا يفشل سرد الصور عند غياب الـ daemon.</td></tr>
+                <tr><th scope="row"><span class="en">daemon</span></th><td><span class="en">image store</span></td><td>قراءة الطبقات والبيانات الوصفية</td><td>الصورة تبقى غير قابلة للتغيير.</td></tr>
+                <tr><th scope="row"><span class="en">daemon</span></th><td><span class="en">containerd</span></td><td>أمر إنشاء حاوية</td><td>يفصل إدارة الكائنات عن تشغيل الحاوية.</td></tr>
+                <tr><th scope="row"><span class="en">containerd</span></th><td><span class="en">runc</span></td><td>مواصفات OCI</td><td>يجعل تشغيل الحاوية مواصفة مفتوحة لا اختراعًا خاصًا بـ Docker.</td></tr>
+                <tr><th scope="row"><span class="en">runc</span></th><td><span class="en">kernel</span></td><td>طلب namespaces وcgroups</td><td>العزل الحقيقي يحدث في النواة.</td></tr>
+                <tr><th scope="row"><span class="en">kernel</span></th><td><span class="en">container</span></td><td>رؤية معزولة وحدود موارد</td><td>الحاوية عملية، لا آلة محاكاة.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">حالتك على Windows: كل هذا يحدث داخل Linux VM صغيرة يديرها Docker Desktop. لذلك نجاح العميل مع فشل الاتصال بالـ daemon يعني أن تلك البيئة ليست جاهزة بعد.</p>
+        </div>
+      </figure>
+
+      <figure class="diagram-card">
+        <iframe
+          src="../.archify/architecture-vm-vs-container-20261130-165258/vm-vs-container.html?theme=dark"
+          title="Virtual machine versus container isolation"
+          data-theme-sync loading="lazy"></iframe>
+        <figcaption>
+          <a href="../.archify/architecture-vm-vs-container-20261130-165258/vm-vs-container.html?theme=dark" data-theme-sync target="_blank" rel="noopener">Virtual machine vs container</a>
+          — one guest kernel per VM versus one shared host kernel for containers.
+        </figcaption>
+        <div class="diagram-notes">
+          <h3>كيف يتدفق العمل في الرسم</h3>
+          <ol>
+            <li>ابدأ من <span class="en">Physical host</span>؛ فهو مصدر الـ CPU والذاكرة لكلا المسارين.</li>
+            <li>المسار العلوي: <span class="en">hypervisor</span> يحاكي العتاد، فتقلع كل VM بنظام تشغيل ونواة خاصين.</li>
+            <li>المسار السفلي: المضيف يقلّع نواة Linux واحدة فقط، وتعمل فوقها كل الحاويات.</li>
+            <li><span class="en">containerd</span> و<span class="en">runc</span> يبدأ كل حاوية كعملية داخل رؤية معزولة.</li>
+            <li>كل حاوية تنادي النواة مباشرة عبر syscalls؛ لا توجد نواة ضيف داخلها.</li>
+          </ol>
+          <div class="table-figure interaction-table">
+            <table>
+              <caption>كيف تتفاعل المفاهيم</caption>
+              <thead>
+                <tr><th scope="col">من</th><th scope="col">إلى</th><th scope="col">ما الذي ينتقل؟</th><th scope="col">النتيجة</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><span class="en">host</span></th><td><span class="en">hypervisor</span></td><td>عتاد محاكى</td><td>تستطيع VM أن تقلّع نظامًا كاملًا.</td></tr>
+                <tr><th scope="row"><span class="en">hypervisor</span></th><td><span class="en">VM</span></td><td>أجهزة افتراضية</td><td>لكل VM نواة خاصة؛ عزل أقوى.</td></tr>
+                <tr><th scope="row"><span class="en">host</span></th><td><span class="en">kernel</span></td><td>إقلاع نواة واحدة</td><td>تتشاركها كل الحاويات.</td></tr>
+                <tr><th scope="row"><span class="en">kernel</span></th><td><span class="en">containerd + runc</span></td><td>namespaces وcgroups</td><td>توفّر أدوات العزل قبل بدء العملية.</td></tr>
+                <tr><th scope="row"><span class="en">runtime</span></th><td><span class="en">containers</span></td><td>عملية معزولة</td><td>تبدأ الحاوية في ثوانٍ.</td></tr>
+                <tr><th scope="row"><span class="en">containers</span></th><td><span class="en">kernel</span></td><td>syscalls</td><td>تستخدم النواة نفسها دون وسيط نظام ضيف.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">الخلاصة: الـ VM تفصل بأنظمة تشغيل كاملة، والحاوية تفصل بالرؤية والحدود فقط. لذلك الحاوية أخف، لكنها تعتمد على نواة المضيف.</p>
+        </div>
+      </figure>
+
+      <figure class="diagram-card">
+        <iframe
+          src="../.archify/architecture-image-layers-and-names-20261130-165258/image-layers-and-names.html?theme=dark"
+          title="Image layers and image naming"
+          data-theme-sync loading="lazy"></iframe>
+        <figcaption>
+          <a href="../.archify/architecture-image-layers-and-names-20261130-165258/image-layers-and-names.html?theme=dark" data-theme-sync target="_blank" rel="noopener">Image layers and naming</a>
+          — registry / repository / tag / digest, then read-only layers plus a writable container layer.
+        </figcaption>
+        <div class="diagram-notes">
+          <h3>كيف يتدفق العمل في الرسم</h3>
+          <ol>
+            <li>تكتب <code>docker pull node:22-slim</code>؛ فيبدأ العميل طلب سحب من <span class="en">registry</span>.</li>
+            <li>يُقرأ الاسم كثلاثة أجزاء: <span class="en">registry</span> ثم <span class="en">repository</span> ثم <span class="en">tag</span>.</li>
+            <li>الـ tag مؤشر قابل للتغيير، وهو يشير إلى <span class="en">digest</span> الذي يمثل هوية المحتوى.</li>
+            <li>الـ registry يرسل الطبقات المفقودة إلى <span class="en">local image store</span>؛ أما الموجودة فتظهر كـ <code>Already exists</code>.</li>
+            <li>عند <code>docker run</code> تُركّب طبقات الصورة للقراءة فقط، وتضاف طبقة <span class="en">writable layer</span> خاصة بالحاوية.</li>
+            <li>أي ملف تكتبه الحاوية يذهب إلى الطبقة القابلة للكتابة، ويختفي عند إزالة الحاوية.</li>
+          </ol>
+          <div class="table-figure interaction-table">
+            <table>
+              <caption>كيف تتفاعل المفاهيم</caption>
+              <thead>
+                <tr><th scope="col">من</th><th scope="col">إلى</th><th scope="col">ما الذي ينتقل؟</th><th scope="col">النتيجة</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><span class="en">tag</span></th><td><span class="en">digest</span></td><td>مرجع إلى هوية المحتوى</td><td>الاسم سهل التغيير، والهوية ثابتة.</td></tr>
+                <tr><th scope="row"><span class="en">registry</span></th><td><span class="en">local store</span></td><td>طبقات مفقودة فقط</td><td>توفير الوقت والشبكة.</td></tr>
+                <tr><th scope="row"><span class="en">local store</span></th><td><span class="en">image layers</span></td><td>طبقات مخزّنة</td><td>إعادة استخدام الطبقات المشتركة.</td></tr>
+                <tr><th scope="row"><span class="en">image layers</span></th><td><span class="en">container</span></td><td>نظام ملفات للقراءة فقط</td><td>الصورة نفسها لا تتغير.</td></tr>
+                <tr><th scope="row"><span class="en">container</span></th><td><span class="en">writable layer</span></td><td>كتابات الحاوية</td><td>تغييرات مؤقتة خاصة بهذه الحاوية.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">قاعدة ذهنية: الصورة immutable، والحاوية هي running image + طبقة قابلة للكتابة.</p>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>٥. تجربة عملية: اقرأ جهازك قبل أن تلمسه</h2>
+    <p>الأوامر التالية <strong>قراءة فقط</strong>؛ لا تنشئ ولا تحذف شيئًا. شرح كل command قبل تشغيله:</p>
+    <ul>
+      <li><code>docker --version</code> — إصدار أداة العميل فقط.</li>
+      <li><code>docker context ls</code> — أي <span class="en">endpoint</span> يرسل إليه العميل أوامره؟</li>
+      <li><code>docker version</code> — يعرض Client وServer معًا؛ إن غاب Server فالـ daemon غير متاح.</li>
+      <li><code>docker info</code> — أسئلة مباشرة للـ daemon عن إصدار الـ daemon، وdriver التخزين، والنظام، وعدد الكائنات.</li>
+      <li><code>docker image ls</code> / <code>docker ps --all</code> — عرض الصور والحاويات دون تعديلها.</li>
+    </ul>
+    <p>هذا ما ظهر فعليًا على جهازك أثناء إعداد الدرس:</p>
+<pre>$ docker --version
+Docker version 29.7.2, build a7dcaa6
+
+$ docker context ls
+NAME              DESCRIPTION                               DOCKER ENDPOINT                             ERROR
+default           Current DOCKER_HOST based configuration   npipe:////./pipe/docker_engine
+desktop-linux *   Docker Desktop                            npipe:////./pipe/dockerDesktopLinuxEngine
+
+$ docker version
+Client:
+ Version:           29.7.2
+ API version:       1.55
+ OS/Arch:           windows/amd64
+ Context:           desktop-linux
+failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine;
+check if the path is correct and if the daemon is running</pre>
+    <p>
+      <strong>كيف نقرأ هذا؟</strong> قسم <span class="en">Client</span> نجح: الأداة موجودة وتعرف إصدارها. ثم فشل الاتصال بالـ daemon عبر <code>dockerDesktopLinuxEngine</code>. النتيجة: <code>docker image ls</code> و<code>docker ps --all</code> سيفشلان أيضًا، لأنهما يحتاجان الـ daemon. هذا هو الفرق بين «أستطيع كتابة الأمر» و«يوجد من ينفّذه».
+    </p>
+    <div class="note">
+      لم أشغّل <span class="en">Docker Desktop</span> ولا غيّرت الـ context — هذا تغيير في النظام يحتاج إذنك. بعد تشغيله، جرّب:
+      <pre>$ docker info
+$ docker image ls
+$ docker ps --all</pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>٦. الصورة = طبقات + قصة التسمية</h2>
+    <p>
+      <strong><span class="en">Image</span></strong> حزمة <strong>غير قابلة للتغيير</strong> تتضمن الملفات ووقت التشغيل والتبعيات والكود والأمر الافتراضي. تتكوّن من <strong>طبقات</strong>؛ كل طبقة مجموعة تغييرات. عندما تبدأ حاوية، تستخدم طبقات الصورة كما هي وتضيف فوقها <strong>طبقة قابلة للكتابة</strong> خاصة بها. لذلك ينشأ عدة حاويات من صورة واحدة بسرعة، ويُفقد ما كتبته الحاوية عند حذفها. <a class="cite" href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/">[المصدر]</a>
+    </p>
+    <p>
+      اسم الصورة يُقرأ من اليمين إلى اليسار هكذا:
+      <code>docker.io/library/node:22-slim</code>
+    </p>
+    <ul>
+      <li><span class="en">registry</span> = <code>docker.io</code> (إن حُذف فالح الافتراضي Docker Hub).</li>
+      <li><span class="en">repository</span> = <code>library/node</code>.</li>
+      <li><span class="en">tag</span> = <code>22-slim</code> (إن حُذف فالافتراضي <code>latest</code>).</li>
+    </ul>
+    <p class="cite">
+      مثال <code>docker pull node:24-slim</code> في التوثيق يظهر سطورًا مثل <code>Already exists</code> (طبقة مشتركة لم تُعد تنزيلها) و<code>Digest</code> (بصمة محتوى ثابتة للصورة). <a href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/">[المصدر]</a>
+    </p>
+  </section>
+
+  <section>
+    <h2>٧. بطاقات المفاهيم: كل ما ظهر في الدرس</h2>
+    <p class="cite">
+      الرسوم التفاعلية السابقة بالإنجليزية، لكن التعريفات التالية عربية. اقرأ هذا الجدول قبل الاختبار؛ فهو يجمع كل المصطلحات التي استخدمناها في مكان واحد.
+    </p>
+    <figure class="table-figure">
+      <table class="concept-table">
+        <caption>مرجع سريع لمفاهيم الدرس ٠١</caption>
+        <thead>
+          <tr><th>المصطلح</th><th>التعريف</th><th>دوره في الدرس</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="en">Container</span> (حاوية)</td>
+            <td>عملية تعمل بمعزل، لها نظام ملفات ورؤية عمليات وشبكة خاصان، وحدود موارد قابلة للضبط. لا نواة لها.</td>
+            <td>الوحدة التي تشغّل التطبيق فعليًا.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Image</span> (صورة)</td>
+            <td>حزمة غير قابلة للتغيير فيها الملفات ووقت التشغيل والتبعيات والكود والأمر الافتراضي.</td>
+            <td>القالب الذي تُبدأ منه الحاوية.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Layer</span> (طبقة)</td>
+            <td>مجموعة تغييرات على نظام الملفات تُضاف فوق طبقات سابقة، وتُقرأ فقط بعد بنائها.</td>
+            <td>تفسّر خفة الصور وإعادة استخدامها.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Writable layer</span> (طبقة قابلة للكتابة)</td>
+            <td>طبقة رقيقة تضاف فوق طبقات الصورة عند التشغيل؛ كل كتابات الحاوية تذهب إليها.</td>
+            <td>تفسّر لماذا لا تتغير الصورة عند عمل الحاوية.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Registry</span> (سجل صور)</td>
+            <td>خدمة تخزّن الصور وتسمح بدفعها وسحبها؛ الافتراضي <code>docker.io</code>.</td>
+            <td>مصدر الصورة عند <code>docker pull</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Repository</span> (مستودع)</td>
+            <td>مجموعة مسماة من الصور داخل الـ registry لتطبيق واحد، مثل <code>library/node</code>.</td>
+            <td>الجزء الأوسط من اسم الصورة.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Tag</span> (وسم)</td>
+            <td>اسم يشير إلى صورة معينة داخل الـ repository، مثل <code>22-slim</code> أو <code>latest</code>.</td>
+            <td>الجزء الأخير من اسم الصورة.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Digest</span> (بصمة محتوى)</td>
+            <td>قيمة ثابتة تعرّف محتوى الصورة، بخلاف الـ tag الذي يمكن أن يتغير.</td>
+            <td>يظهر في نتيجة <code>docker pull</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Docker Engine</span></td>
+            <td>تقنية حاويات تعمل كتطبيق عميل-خادم لبناء الحاويات وتشغيلها وإدارة كائناتها.</td>
+            <td>الإطار العام الذي ندرسه.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Docker client</span> (عميل Docker)</td>
+            <td>أداة <code>docker</code> التي يكتب فيها الإنسان الأوامر؛ تُرسل الطلبات ولا تشغّل الحاويات بنفسها.</td>
+            <td>الجزء الذي نجح في <code>docker --version</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Docker daemon</span> (<code>dockerd</code>)</td>
+            <td>عملية طويلة العمر تستقبل طلبات Docker API وتدير الصور والحاويات والشبكات والمجلدات.</td>
+            <td>الجزء الذي فشل الاتصال به على جهازك.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Docker API</span></td>
+            <td>الواجهة التي يتكلم عبرها الـ client مع الـ daemon عبر socket.</td>
+            <td>تفسّر لماذا يحتاج العميل إلى daemon حي.</td>
+          </tr>
+          <tr>
+            <td><span class="en">containerd</span></td>
+            <td>مكوّن يدير دورة حياة الحاوية: الإنشاء، البدء، الإيقاف، والتعامل مع الصور والطبقات.</td>
+            <td>الخطوة بعد daemon في مسار التنفيذ.</td>
+          </tr>
+          <tr>
+            <td><span class="en">OCI</span> / <span class="en">runc</span></td>
+            <td>OCI مواصفات مفتوحة للصور وتشغيل الحاويات، و<code>runc</code> هو التنفيذ الافتراضي الذي يطبّقها.</td>
+            <td>الجسر بين Docker ونواة Linux.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Linux kernel</span> (نواة Linux)</td>
+            <td>الجزء الأساسي من نظام التشغيل الذي يدير العمليات والعتاد؛ كل الحاويات على مضيف واحد تتشاركه.</td>
+            <td>مصدر العزل الحقيقي، لا Docker.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Namespaces</span> (مساحات الأسماء)</td>
+            <td>ميزة نواة تجعل العملية ترى عملياتها وشبكتها ونظام ملفاتها الخاص.</td>
+            <td>تجيب عن «لماذا كل حاوية ترى نظامًا مختلفًا؟».</td>
+          </tr>
+          <tr>
+            <td><span class="en">cgroups</span> (مجموعات التحكم)</td>
+            <td>ميزة نواة تضع حدودًا ومحاسبة على الذاكرة وCPU وغيرها من الموارد.</td>
+            <td>تجيب عن «لماذا لا تستهلك حاوية كل الذاكرة؟».</td>
+          </tr>
+          <tr>
+            <td><span class="en">Virtual machine</span> (آلة افتراضية)</td>
+            <td>حاسوب محاكى بالكامل يقلّع نظام تشغيل بنواة خاصة به فوق <span class="en">hypervisor</span>.</td>
+            <td>البديل الذي نقارنه بالحاوية.</td>
+          </tr>
+          <tr>
+            <td><span class="en">Hypervisor</span> (مراقب الآلات الافتراضية)</td>
+            <td>طبقة تحاكي العتاد وتشغّل آلات افتراضية، لكل منها نواة خاصة.</td>
+            <td>يفسّر عزل الـ VM الأقوى وأبطأ.</td>
+          </tr>
+        </tbody>
+      </table>
+      <figcaption>للتوسّع في أي تعريف، راجع <a href="../GLOSSARY.md">GLOSSARY.md</a>.</figcaption>
+    </figure>
+
+    <h3>كيف ترتبط المفاهيم ببعضها</h3>
+    <p class="cite">الجدول السابق يعرّف كل مفهوم على حدة. الجدول التالي يوضّح العلاقة بين المفاهيم، وهو الخريطة الذهنية التي يجب أن تسترجعها عند الإجابة عن أسئلة الدرس.</p>
+    <figure class="table-figure">
+      <table class="reference-table">
+        <caption>خريطة التفاعل بين المفاهيم</caption>
+        <thead>
+          <tr><th scope="col">المفهوم الأول</th><th scope="col">المفهوم الثاني</th><th scope="col">نوع العلاقة</th><th scope="col">مثال من الدرس</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><span class="en">Image</span></th><td><span class="en">Container</span></td><td>تشغيل</td><td>الصورة عند بدء التشغيل تصبح حاوية.</td></tr>
+          <tr><th scope="row"><span class="en">Container</span></th><td><span class="en">Writable layer</span></td><td>احتواء</td><td>كتابات الحاوية تذهب إلى طبقتها الخاصة.</td></tr>
+          <tr><th scope="row"><span class="en">Registry</span></th><td><span class="en">Local image store</span></td><td>سحب الطبقات المفقودة</td><td><code>docker pull</code> ينزّل ما لم يكن مخزّنًا محليًا.</td></tr>
+          <tr><th scope="row"><span class="en">Tag</span></th><td><span class="en">Digest</span></td><td>إشارة</td><td>الوسم سهل التغيير، والبصمة تعرّف المحتوى.</td></tr>
+          <tr><th scope="row"><span class="en">Docker client</span></th><td><span class="en">Docker daemon</span></td><td>طلب عبر API</td><td>نجاح العميل لا يثبت أن الـ daemon يعمل.</td></tr>
+          <tr><th scope="row"><span class="en">Docker daemon</span></th><td><span class="en">containerd</span></td><td>تفويض دورة الحياة</td><td>الـ daemon يدير الكائنات، وcontainerd ينفّذ دورة الحياة.</td></tr>
+          <tr><th scope="row"><span class="en">containerd</span></th><td><span class="en">runc</span></td><td>تسليم مواصفات</td><td>مواصفة OCI تُمرَّر إلى Runtime.</td></tr>
+          <tr><th scope="row"><span class="en">runc</span></th><td><span class="en">Linux kernel</span></td><td>طلب عزل</td><td>إنشاء namespaces وتطبيق cgroups.</td></tr>
+          <tr><th scope="row"><span class="en">Linux kernel</span></th><td><span class="en">Container</span></td><td>توفير الرؤية والحدود</td><td>العزل الحقيقي في النواة.</td></tr>
+          <tr><th scope="row"><span class="en">Docker Desktop</span></th><td><span class="en">Linux VM</span></td><td>استضافة</td><td>حاويات Linux على Windows تعمل داخل VM صغيرة.</td></tr>
+          <tr><th scope="row"><span class="en">VM</span></th><td><span class="en">Container</span></td><td>بديلان للعزل</td><td>لكل VM نواة خاصة؛ الحاويات تتشارك نواة المضيف.</td></tr>
+        </tbody>
+      </table>
+    </figure>
+  </section>
+
+  <section>
+    <h2>٨. اختبر فهمك</h2>
+    <p class="cite">كل سؤال له إجابة واحدة؛ اختر ثم ستحصل على ردّ فوري. الهدف ليس الحفظ، بل استرجاع الفكرة من الذاكرة.</p>
+
+    <fieldset class="quiz" data-answer="B"
+      data-correct="صحيح — الـ namespaces هي التي تعزل الرؤية؛ الـ cgroups تعزل الموارد لا الرؤية."
+      data-wrong="ليست هذه: الرؤية المعزولة للعمليات والشبكة تأتي من namespaces.">
+      <legend>١ — أي مكوّن يمنح الحاوية رؤية خاصة بالعمليات والشبكة؟</legend>
+      <ul>
+        <li><label><input type="radio" name="q1" value="A"> Linux cgroups</label></li>
+        <li><label><input type="radio" name="q1" value="B"> Linux namespaces</label></li>
+        <li><label><input type="radio" name="q1" value="C"> Linux bridges</label></li>
+        <li><label><input type="radio" name="q1" value="D"> Linux images</label></li>
+      </ul>
+      <div class="feedback" aria-live="polite"></div>
+    </fieldset>
+
+    <fieldset class="quiz" data-answer="C"
+      data-correct="صحيح — الصورة تُصبح حاوية عند التشغيل."
+      data-wrong="ليست هذه: الصورة عند بدء التشغيل تُصبح حاوية.">
+      <legend>٢ — ماذا تصبح الصورة عند بدء التشغيل؟</legend>
+      <ul>
+        <li><label><input type="radio" name="q2" value="A"> A registry</label></li>
+        <li><label><input type="radio" name="q2" value="B"> A daemon</label></li>
+        <li><label><input type="radio" name="q2" value="C"> A container</label></li>
+        <li><label><input type="radio" name="q2" value="D"> A layer</label></li>
+      </ul>
+      <div class="feedback" aria-live="polite"></div>
+    </fieldset>
+
+    <fieldset class="quiz" data-answer="A"
+      data-correct="صحيح — الكتابة تذهب إلى الطبقة القابلة للكتابة، والصورة لا تتغير."
+      data-wrong="ليست هذه: كتابات الحاوية تذهب إلى writable layer.">
+      <legend>٣ — أي جزء يتغيّر حين تكتب الحاوية ملفًا؟</legend>
+      <ul>
+        <li><label><input type="radio" name="q3" value="A"> Writable layer</label></li>
+        <li><label><input type="radio" name="q3" value="B"> Base layer</label></li>
+        <li><label><input type="radio" name="q3" value="C"> Image layer</label></li>
+        <li><label><input type="radio" name="q3" value="D"> Registry tag</label></li>
+      </ul>
+      <div class="feedback" aria-live="polite"></div>
+    </fieldset>
+
+    <fieldset class="quiz" data-answer="D"
+      data-correct="صحيح — Docker Desktop يشغّل حاويات Linux داخل Linux VM صغيرة."
+      data-wrong="ليست هذه: على Windows يشغّل Docker Desktop حاويات Linux داخل Linux VM.">
+      <legend>٤ — كيف يشغّل Docker Desktop حاويات Linux على Windows؟</legend>
+      <ul>
+        <li><label><input type="radio" name="q4" value="A"> A Java VM</label></li>
+        <li><label><input type="radio" name="q4" value="B"> A host VM</label></li>
+        <li><label><input type="radio" name="q4" value="C"> A bare VM</label></li>
+        <li><label><input type="radio" name="q4" value="D"> A Linux VM</label></li>
+      </ul>
+      <div class="feedback" aria-live="polite"></div>
+    </fieldset>
+  </section>
+
+  <section>
+    <h2>المصدر الأساسي للقراءة</h2>
+    <p>
+      اقرأ دليل Docker الرسمي:
+      <a href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/">What is a container?</a>
+      — هو المصدر الذي بُني عليه هذا الدرس، وفيه الرسوم التوضيحية نفسها التي استخدمناها. ثم تصفّح
+      <a href="https://docs.docker.com/engine/">Docker Engine overview</a> للجزء الخاص بالعميل والـ daemon.
+    </p>
+    <p><strong>اسألني دائمًا</strong> عن أي كلمة لم تتضح، أو اطلب مثالًا إضافيًا من عالم <span class="en">.NET</span> أو <span class="en">Spring Boot</span>. أنا معلمك في هذه المساحة، والأسئلة جزء من الدرس.</p>
+    <ul class="links">
+      <li><a href="../reference/concepts-recap.html">مرجع المفاهيم — مراجعة سريعة</a></li>
+      <li><a href="../GLOSSARY.md">GLOSSARY.md</a></li>
+      <li><a href="../reference/glossary.html">مرجع المصطلحات للطباعة</a></li>
+      <li><a href="../RESOURCES.md">RESOURCES.md</a></li>
+      <li><a href="../MISSION.md">MISSION.md</a></li>
+    </ul>
+  </section>
+
+  <footer>
+    التالي إن شاء الله: الدرس ٠٢ — دورة حياة الحاوية (<span class="en">container lifecycle</span>)، What happens when you run a container. لا تنتقل قبل أن تجيب عن أسئلة هذا الدرس أو تخبرني أنها واضحة.
+  </footer>
+</main>
+<script src="../assets/quiz.js"></script>
+</body>
+</html>

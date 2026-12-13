@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "1ed83f25-31ba-49f3-8291-3e75677fbd63",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "D:\\learning_concepts\\docker_learning\\.archify\\workflow-docker-run-startup-20261130-173508\\candidate.json",
+  "output": "D:\\learning_concepts\\docker_learning\\.archify\\workflow-docker-run-startup-20261130-173508\\docker-run-startup.html",
+  "specification": {
+    "sha256": "c5d39da54ac54449c101c37dc5ce5337b943bc2e365c951efbc59b54d43a0d05",
+    "bytes": 4966
+  },
+  "artifact": {
+    "sha256": "5926da705429445f1081aee170b450be664992685fb65aa76604a23341661e4c",
+    "bytes": 943657
+  }
+}

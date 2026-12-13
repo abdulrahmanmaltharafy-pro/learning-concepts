@@ -1,0 +1,89 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "What docker run does, in order",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "output": ".archify/workflow-docker-run-startup-20261130-173508/docker-run-startup.html",
+    "views": [
+      {
+        "id": "prepare",
+        "label": "Prepare",
+        "focus": ["you", "cli", "image_check"],
+        "note": "The client sends an API request; the daemon checks local layers before pulling."
+      },
+      {
+        "id": "create-start",
+        "label": "Create and start",
+        "focus": ["create", "writable", "containerd", "runc", "kernel", "container_process"],
+        "note": "Creation prepares the layer; starting turns configuration into an isolated process."
+      }
+    ]
+  },
+  "lanes": [
+    { "id": "cli", "label": "Docker client" },
+    { "id": "daemon", "label": "Docker daemon" },
+    { "id": "runtime", "label": "containerd + runc" },
+    { "id": "kernel", "label": "Linux kernel" }
+  ],
+  "phases": [
+    { "id": "prepare", "label": "Prepare", "fromCol": 0, "toCol": 1 },
+    { "id": "create", "label": "Create", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "start", "label": "Start", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+  ],
+  "mainPath": ["you", "cli", "image_check", "create", "containerd", "runc", "kernel", "container_process"],
+  "nodes": [
+    { "id": "you", "lane": "cli", "col": 0, "type": "external", "label": "You", "sublabel": "docker run nginx" },
+    { "id": "cli", "lane": "cli", "col": 1, "type": "frontend", "label": "Docker client", "sublabel": "Docker API request" },
+    { "id": "image_check", "lane": "daemon", "col": 1, "type": "database", "label": "Image check", "sublabel": "local store, else pull", "explanation": "The daemon reads cached image layers first and pulls only what is missing." },
+    { "id": "create", "lane": "daemon", "col": 2, "type": "backend", "label": "Create container", "sublabel": "config + command", "tag": "docker create first", "explanation": "docker run performs a create step before starting the container." },
+    { "id": "writable", "lane": "daemon", "col": 3, "type": "database", "label": "Writable layer", "sublabel": "container-only changes", "explanation": "The daemon prepares a writable layer above the immutable image layers." },
+    { "id": "containerd", "lane": "runtime", "col": 3, "type": "backend", "label": "containerd", "sublabel": "lifecycle handoff" },
+    { "id": "runc", "lane": "runtime", "col": 4, "type": "backend", "label": "runc", "sublabel": "OCI spec" },
+    { "id": "kernel", "lane": "kernel", "col": 4, "type": "security", "label": "Linux kernel", "sublabel": "namespaces + cgroups" },
+    { "id": "container_process", "lane": "kernel", "col": 5, "type": "backend", "label": "Container process", "sublabel": "PID 1 in its own view", "tag": "running" },
+    { "id": "logs", "lane": "daemon", "col": 5, "type": "database", "label": "Log capture", "sublabel": "stdout + stderr", "explanation": "The daemon captures the process streams so docker logs can show them later." }
+  ],
+  "edges": [
+    { "id": "you-cli", "from": "you", "to": "cli", "label": "types command" },
+    { "id": "cli-image", "from": "cli", "to": "image_check", "label": "API request", "variant": "emphasis" },
+    { "id": "image-create", "from": "image_check", "to": "create", "label": "layers ready" },
+    { "id": "create-writable", "from": "create", "to": "writable", "label": "mount RW layer", "variant": "dashed" },
+    { "id": "create-containerd", "from": "create", "to": "containerd", "label": "create request", "variant": "emphasis" },
+    { "id": "containerd-runc", "from": "containerd", "to": "runc", "label": "start with OCI spec" },
+    { "id": "runc-kernel", "from": "runc", "to": "kernel", "label": "configure isolation" },
+    { "id": "kernel-process", "from": "kernel", "to": "container_process", "label": "start process", "variant": "emphasis" },
+    { "id": "process-logs", "from": "container_process", "to": "logs", "label": "streams captured", "variant": "dashed", "role": "return" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Two steps, one command",
+      "items": [
+        "docker run performs a create step first",
+        "docker create leaves the container in Created state",
+        "docker start runs the same prepared configuration"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Where isolation happens",
+      "items": [
+        "containerd hands the OCI spec to runc",
+        "runc asks the kernel for namespaces and cgroups",
+        "The container is an isolated process, not a VM"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Primary sources",
+      "items": [
+        "docs.docker.com/reference/cli/docker/container/create/",
+        "docs.docker.com/reference/cli/docker/container/run/",
+        "docs.docker.com/reference/cli/dockerd/"
+      ]
+    }
+  ]
+}

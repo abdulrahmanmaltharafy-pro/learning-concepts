@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "layout": { "mode": "auto" },
+  "meta": {
+    "title": "Python: الربط والهوية والـ mutability",
+    "output": ".archify/architecture-python-identity-20261210-181152/python-identity.html",
+    "quality_profile": "showcase",
+    "locale": "ar"
+  },
+  "components": [
+    { "id": "name-a", "type": "backend", "label": "a", "sublabel": "name · binding", "tag": "b = a" },
+    { "id": "name-b", "type": "backend", "label": "b", "sublabel": "name · alias", "tag": "append(3)" },
+    { "id": "list-obj", "type": "database", "label": "list [1, 2, 3]", "sublabel": "mutable object · id واحد" },
+    { "id": "append-op", "type": "backend", "label": "b.append(3)", "sublabel": "mutation in place" },
+    { "id": "name-x", "type": "backend", "label": "x", "sublabel": "name · binding" },
+    { "id": "name-y", "type": "backend", "label": "y", "sublabel": "name · binding", "tag": "y = 6" },
+    { "id": "int-5", "type": "database", "label": "int 5", "sublabel": "immutable object" },
+    { "id": "int-6", "type": "database", "label": "int 6", "sublabel": "immutable object · جديد" }
+  ],
+  "connections": [
+    { "id": "a-binds-list", "from": "name-a", "to": "list-obj", "label": "binds" },
+    { "id": "b-aliases-list", "from": "name-b", "to": "list-obj", "label": "aliases: b = a" },
+    { "id": "append-mutates", "from": "append-op", "to": "list-obj", "label": "mutates in place" },
+    { "id": "x-binds-5", "from": "name-x", "to": "int-5", "label": "binds" },
+    { "id": "y-binds-5", "from": "name-y", "to": "int-5", "label": "binds أولاً" },
+    { "id": "y-rebinds-6", "from": "name-y", "to": "int-6", "label": "rebinds: y = 6", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Mutable: كائن واحد بأسماء متعددة", "items": ["الـ append عبر b يراه a فوراً", "لا نسخة جديدة: نفس الـ id", "التغيير = mutation على الكائن نفسه"] },
+    { "dot": "emerald", "title": "Immutable: التغيير يعني كائناً جديداً", "items": ["y = 6 يعيد ربط y بكائن int جديد", "x يبقى مرتبطاً بـ int 5 كما هو", "التغيير = rebinding للاسم فقط"] },
+    { "dot": "rose", "title": "القاعدة الذهبية", "items": ["Assignment يعيد ربط الاسم ولا ينسخ الكائن أبداً", "اسأل دائماً: هل تغيّر الكائن أم تغيّر الربط؟"] }
+  ]
+}

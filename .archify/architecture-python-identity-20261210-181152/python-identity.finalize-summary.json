@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\learning_concepts\\.archify\\architecture-python-identity-20261210-181152\\candidate.json",
+    "sha256": "35f0eae12d4d28bb0ccd8c16a63da6f9b2c325d0cf108fbf5ac64eb50fdeed85",
+    "bytes": 2517
+  },
+  "artifact": {
+    "path": "D:\\learning_concepts\\.archify\\architecture-python-identity-20261210-181152\\python-identity.html",
+    "sha256": "989bf41784c6b8931ff96067ce5ff383c8fc33f46e0baf52adfdea322f2bf658",
+    "bytes": 949214
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\learning_concepts\\.archify\\architecture-python-identity-20261210-181152\\python-identity.finalize.json",
+    "summaryReceipt": "D:\\learning_concepts\\.archify\\architecture-python-identity-20261210-181152\\python-identity.finalize-summary.json",
+    "browserCheckReceipt": "D:\\learning_concepts\\.archify\\architecture-python-identity-20261210-181152\\python-identity.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 10117,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

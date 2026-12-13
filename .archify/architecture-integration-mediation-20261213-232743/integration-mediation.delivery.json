@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "efcd0b77-95db-45e5-959b-1489cf2a4cab",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\learning_concepts\\.archify\\architecture-integration-mediation-20261213-232743\\candidate.json",
+  "output": "D:\\learning_concepts\\.archify\\architecture-integration-mediation-20261213-232743\\integration-mediation.html",
+  "specification": {
+    "sha256": "806277de76bd4b027b0bc839683f1ab1550d40ecfbee015e2aecc06d7605118f",
+    "bytes": 2882
+  },
+  "artifact": {
+    "sha256": "ccba99e5d66cafae4e0b864946c87966673dbe5880b0c47c4a17d6df74305f15",
+    "bytes": 937975
+  }
+}

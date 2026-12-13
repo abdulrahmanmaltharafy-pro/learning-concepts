@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Virtual machine vs container isolation",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "output": ".archify/architecture-vm-vs-container-20261130-165258/vm-vs-container.html",
+    "views": [
+      {
+        "id": "vm-side",
+        "label": "VM isolation",
+        "focus": ["hypervisor", "vm1", "vm2"],
+        "note": "Each VM boots its own guest kernel on virtual hardware."
+      },
+      {
+        "id": "container-side",
+        "label": "Container isolation",
+        "focus": ["host_kernel", "engine", "container1", "container2"],
+        "note": "Containers share one host kernel and stay separated by namespaces and cgroups."
+      }
+    ]
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "physical",
+      "type": "external",
+      "label": "Physical host",
+      "sublabel": "CPU + memory",
+      "explanation": "The real machine that ultimately runs both alternatives."
+    },
+    {
+      "id": "hypervisor",
+      "type": "cloud",
+      "label": "Hypervisor",
+      "sublabel": "virtual hardware",
+      "explanation": "Presents emulated hardware so each VM can boot a full guest operating system."
+    },
+    {
+      "id": "vm1",
+      "type": "cloud",
+      "label": "VM 1",
+      "sublabel": "guest OS + kernel",
+      "tag": "app A",
+      "explanation": "A VM carries its own kernel, so it starts an operating system before the app."
+    },
+    {
+      "id": "vm2",
+      "type": "cloud",
+      "label": "VM 2",
+      "sublabel": "guest OS + kernel",
+      "tag": "app B",
+      "explanation": "A second VM has a second guest kernel; the boundary is virtual hardware."
+    },
+    {
+      "id": "host_kernel",
+      "type": "security",
+      "label": "Host Linux kernel",
+      "sublabel": "shared isolation layer",
+      "tag": "namespaces + cgroups",
+      "emphasis": true,
+      "explanation": "Every container on this host uses the same kernel, with isolated views and resource limits."
+    },
+    {
+      "id": "engine",
+      "type": "backend",
+      "label": "containerd + runc",
+      "sublabel": "OCI runtime path",
+      "explanation": "Docker uses these components to create and start containers on the host kernel."
+    },
+    {
+      "id": "container1",
+      "type": "backend",
+      "label": "Container A",
+      "sublabel": "isolated process",
+      "tag": ".NET 8 app",
+      "explanation": "It sees its own filesystem, processes, and network, but calls the shared host kernel."
+    },
+    {
+      "id": "container2",
+      "type": "backend",
+      "label": "Container B",
+      "sublabel": "isolated process",
+      "tag": "Node.js app",
+      "explanation": "A different app can run alongside Container A without booting another kernel."
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Virtual machines: emulated hardware + guest kernels",
+      "wraps": ["hypervisor", "vm1", "vm2"],
+      "pad": 18
+    },
+    {
+      "kind": "region",
+      "label": "Containers: one shared host kernel",
+      "wraps": ["host_kernel", "engine", "container1", "container2"],
+      "pad": 18
+    }
+  ],
+  "connections": [
+    { "id": "host-to-hypervisor", "from": "physical", "to": "hypervisor", "label": "runs" },
+    { "id": "hypervisor-to-vm1", "from": "hypervisor", "to": "vm1", "label": "guest OS + kernel" },
+    { "id": "hypervisor-to-vm2", "from": "hypervisor", "to": "vm2", "label": "guest OS + kernel" },
+    { "id": "host-to-kernel", "from": "physical", "to": "host_kernel", "label": "boots" },
+    { "id": "kernel-to-engine", "from": "host_kernel", "to": "engine", "label": "namespaces + cgroups", "variant": "emphasis" },
+    { "id": "engine-to-container1", "from": "engine", "to": "container1", "label": "starts process" },
+    { "id": "engine-to-container2", "from": "engine", "to": "container2", "label": "starts process" },
+    { "id": "container1-syscalls", "from": "container1", "to": "host_kernel", "label": "syscalls", "variant": "dashed" },
+    { "id": "container2-syscalls", "from": "container2", "to": "host_kernel", "label": "syscalls", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "violet",
+      "title": "VM side",
+      "items": [
+        "One guest kernel per VM.",
+        "Stronger boundary through virtual hardware.",
+        "Larger footprint and slower boot."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Container side",
+      "items": [
+        "One host Linux kernel is shared.",
+        "Process isolation comes from namespaces and cgroups.",
+        "Fast start and a smaller footprint."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Primary sources",
+      "items": [
+        "docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/",
+        "man7.org/linux/man-pages/man7/namespaces.7.html",
+        "man7.org/linux/man-pages/man7/cgroups.7.html"
+      ]
+    }
+  ]
+}

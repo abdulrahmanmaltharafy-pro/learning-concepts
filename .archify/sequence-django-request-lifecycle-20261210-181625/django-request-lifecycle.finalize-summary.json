@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "sequence",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\learning_concepts\\.archify\\sequence-django-request-lifecycle-20261210-181625\\candidate.json",
+    "sha256": "105ef67e0dcb418aedc27dad86b75856e35139cfa060ef5e81a43ebbe018a39e",
+    "bytes": 3883
+  },
+  "artifact": {
+    "path": "D:\\learning_concepts\\.archify\\sequence-django-request-lifecycle-20261210-181625\\django-request-lifecycle.html",
+    "sha256": "2231453f3612d7699dc665c418674e5cd9d0a3f2f9942c0becf2e679a4e266a9",
+    "bytes": 948110
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\learning_concepts\\.archify\\sequence-django-request-lifecycle-20261210-181625\\django-request-lifecycle.finalize.json",
+    "summaryReceipt": "D:\\learning_concepts\\.archify\\sequence-django-request-lifecycle-20261210-181625\\django-request-lifecycle.finalize-summary.json",
+    "browserCheckReceipt": "D:\\learning_concepts\\.archify\\sequence-django-request-lifecycle-20261210-181625\\django-request-lifecycle.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 9435,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

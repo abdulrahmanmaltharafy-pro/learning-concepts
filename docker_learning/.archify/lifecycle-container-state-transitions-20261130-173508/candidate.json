@@ -1,0 +1,130 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Container lifecycle in Lesson 02",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "output": ".archify/lifecycle-container-state-transitions-20261130-173508/container-state-transitions.html",
+    "views": [
+      {
+        "id": "happy-path",
+        "label": "Happy path",
+        "focus": ["created", "running", "exited", "removed"],
+        "note": "Created and Exited still own a writable layer; Removed does not."
+      },
+      {
+        "id": "reversible",
+        "label": "Reversible states",
+        "focus": ["running", "paused", "restarting", "exited"],
+        "note": "Pause freezes processes; restart and start reuse the same container object."
+      }
+    ]
+  },
+  "mainPath": ["created", "running", "exited", "removed"],
+  "states": [
+    {
+      "id": "created",
+      "type": "start",
+      "label": "Created",
+      "sublabel": "config ready, not started",
+      "tag": "docker create",
+      "step": "01",
+      "explanation": "The daemon prepared the writable layer and configuration, but no process is running yet."
+    },
+    {
+      "id": "running",
+      "type": "active",
+      "label": "Running",
+      "sublabel": "isolated process alive",
+      "tag": "docker start / run",
+      "step": "02",
+      "explanation": "An OCI runtime started the image command inside namespaces with cgroup limits."
+    },
+    {
+      "id": "paused",
+      "type": "waiting",
+      "label": "Paused",
+      "sublabel": "all processes frozen",
+      "tag": "freezer cgroup",
+      "explanation": "docker pause suspends every process in the container; the process itself cannot notice the pause."
+    },
+    {
+      "id": "restarting",
+      "type": "active",
+      "label": "Restarting",
+      "sublabel": "stop, then start again",
+      "tag": "policy or manual",
+      "explanation": "A restart reuses the same container object and writable layer."
+    },
+    {
+      "id": "exited",
+      "type": "neutral",
+      "label": "Exited",
+      "sublabel": "main process stopped",
+      "tag": "writable layer kept",
+      "step": "03",
+      "explanation": "The container still exists and its changes are still on disk until someone removes it."
+    },
+    {
+      "id": "oom",
+      "type": "failure",
+      "label": "OOM killed",
+      "sublabel": "memory limit hit",
+      "tag": "exit code 137",
+      "explanation": "The kernel killed the process after the container exceeded its memory limit."
+    },
+    {
+      "id": "removed",
+      "type": "success",
+      "label": "Removed",
+      "sublabel": "object and writable layer gone",
+      "tag": "terminal",
+      "step": "04",
+      "explanation": "docker rm deletes the container object and its container layer; the image is untouched."
+    }
+  ],
+  "transitions": [
+    { "id": "created-running", "from": "created", "to": "running", "label": "docker start", "variant": "emphasis" },
+    { "id": "running-paused", "from": "running", "to": "paused", "label": "pause" },
+    { "id": "paused-running", "from": "paused", "to": "running", "label": "unpause" },
+    { "id": "running-restarting", "from": "running", "to": "restarting", "label": "restart" },
+    { "id": "restarting-running", "from": "restarting", "to": "running", "label": "started again" },
+    { "id": "running-exited", "from": "running", "to": "exited", "label": "process ends", "variant": "emphasis" },
+    { "id": "running-oom", "from": "running", "to": "oom", "label": "memory limit", "variant": "security" },
+    { "id": "oom-exited", "from": "oom", "to": "exited", "label": "exit 137 recorded" },
+    { "id": "exited-running", "from": "exited", "to": "running", "label": "start again", "variant": "dashed" },
+    { "id": "exited-removed", "from": "exited", "to": "removed", "label": "docker rm / --rm", "variant": "emphasis" },
+    { "id": "running-removed", "from": "running", "to": "removed", "label": "rm -f", "variant": "security" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Happy path",
+      "items": [
+        "create prepares, start runs, exit stops the process",
+        "A stopped container is not deleted automatically",
+        "Removal deletes the container layer, not the image"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Reversible states",
+      "items": [
+        "Pause freezes processes; unpause resumes them",
+        "Restart and start reuse the same container object",
+        "The writable layer survives every reversible transition"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Endings",
+      "items": [
+        "OOM kill records an exit code, then reaches Exited",
+        "docker rm is explicit; --rm removes on exit",
+        "Forced removal sends SIGKILL first"
+      ]
+    }
+  ]
+}

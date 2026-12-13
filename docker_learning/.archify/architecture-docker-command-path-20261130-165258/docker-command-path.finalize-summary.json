@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\learning_concepts\\docker_learning\\.archify\\architecture-docker-command-path-20261130-165258\\candidate.json",
+    "sha256": "56f2fdc2e8fee3bffcb93ff822202a5df65f0fceae82bc9e94198b4a4de2f713",
+    "bytes": 4575
+  },
+  "artifact": {
+    "path": "D:\\learning_concepts\\docker_learning\\.archify\\architecture-docker-command-path-20261130-165258\\docker-command-path.html",
+    "sha256": "65338be443305510192bff7fcea4367ea59c5b3c8cfe34b43e4e702de8b055a2",
+    "bytes": 942704
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\learning_concepts\\docker_learning\\.archify\\architecture-docker-command-path-20261130-165258\\docker-command-path.finalize.json",
+    "summaryReceipt": "D:\\learning_concepts\\docker_learning\\.archify\\architecture-docker-command-path-20261130-165258\\docker-command-path.finalize-summary.json",
+    "browserCheckReceipt": "D:\\learning_concepts\\docker_learning\\.archify\\architecture-docker-command-path-20261130-165258\\docker-command-path.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 10329,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

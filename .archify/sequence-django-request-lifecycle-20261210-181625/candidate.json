@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Django: رحلة الطلب من العميل إلى الاستجابة",
+    "output": ".archify/sequence-django-request-lifecycle-20261210-181625/django-request-lifecycle.html",
+    "quality_profile": "showcase",
+    "locale": "ar"
+  },
+  "participants": [
+    { "id": "client", "type": "external", "label": "Client", "sublabel": "Browser / HTTP client" },
+    { "id": "server", "type": "backend", "label": "WSGI/ASGI Server", "sublabel": "Gunicorn / Uvicorn" },
+    { "id": "handler", "type": "backend", "label": "Django Handler", "sublabel": "get_response()" },
+    { "id": "middleware", "type": "backend", "label": "Middleware Stack", "sublabel": "onion hooks" },
+    { "id": "resolver", "type": "backend", "label": "URL Resolver", "sublabel": "ROOT_URLCONF" },
+    { "id": "view", "type": "backend", "label": "View", "sublabel": "FBV / CBV" },
+    { "id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "ORM query" }
+  ],
+  "segments": [
+    { "from": 156, "to": 290, "label": "Inward: الطلب يدخل" },
+    { "from": 298, "to": 372, "label": "View: المنطق والبيانات" },
+    { "from": 380, "to": 460, "label": "Outward: الاستجابة تخرج" }
+  ],
+  "messages": [
+    { "id": "http-request", "from": "client", "to": "server", "y": 168, "label": "HTTP GET /invoices/42/", "variant": "emphasis" },
+    { "id": "server-handler", "from": "server", "to": "handler", "y": 196, "label": "environ / scope", "variant": "default" },
+    { "id": "handler-middleware", "from": "handler", "to": "middleware", "y": 224, "label": "process_request (inward)", "variant": "default" },
+    { "id": "middleware-resolver", "from": "middleware", "to": "resolver", "y": 252, "label": "resolve URL", "variant": "default" },
+    { "id": "resolver-view", "from": "resolver", "to": "view", "y": 280, "label": "view + captured kwargs", "variant": "emphasis" },
+    { "id": "view-db", "from": "view", "to": "db", "y": 308, "label": "ORM query (إن لزم)", "variant": "default" },
+    { "id": "db-view", "from": "db", "to": "view", "y": 336, "label": "rows", "variant": "return" },
+    { "id": "view-middleware", "from": "view", "to": "middleware", "y": 364, "label": "HttpResponse", "variant": "return" },
+    { "id": "middleware-handler", "from": "middleware", "to": "handler", "y": 392, "label": "process_response (outward)", "variant": "return" },
+    { "id": "handler-server", "from": "handler", "to": "server", "y": 420, "label": "response", "variant": "return" },
+    { "id": "server-client", "from": "server", "to": "client", "y": 448, "label": "HTTP response", "variant": "return" }
+  ],
+  "activations": [
+    { "participant": "server", "from": 168, "to": 452, "type": "backend" },
+    { "participant": "handler", "from": 196, "to": 424, "type": "backend" },
+    { "participant": "middleware", "from": 224, "to": 396, "type": "backend" },
+    { "participant": "view", "from": 280, "to": 368, "type": "backend" },
+    { "participant": "db", "from": 308, "to": 340, "type": "database" }
+  ],
+  "cards": [
+    { "dot": "emerald", "title": "Inward Path", "items": ["الطلب يعبر الـ middleware بالترتيب قبل أي view", "الـ URL resolver يحل المسار إلى view ويلتقط الوسائط", "لا منطق أعمال في أيٍّ منهما"] },
+    { "dot": "cyan", "title": "View", "items": ["الـ view نقطة دخول منطق العرض فقط", "الوصول للبيانات عبر ORM عند الحاجة", "يرجع HttpResponse دائماً"] },
+    { "dot": "orange", "title": "Outward Path", "items": ["الاستجابة تعبر الـ middleware بالعكس", "هنا تُختم الرؤوس وتُطبق سياسات مثل security headers", "الـ handler هو من يملك دورة الحياة كاملة"] }
+  ]
+}

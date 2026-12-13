@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Image layers and image naming",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "output": ".archify/architecture-image-layers-and-names-20261130-165258/image-layers-and-names.html",
+    "views": [
+      {
+        "id": "name",
+        "label": "Image name",
+        "focus": ["registry", "repository", "tag", "digest"],
+        "note": "registry / repository : tag is a human-friendly reference; a digest is content identity."
+      },
+      {
+        "id": "layers",
+        "label": "Layers at runtime",
+        "focus": ["store", "layers", "container", "writable"],
+        "note": "Image layers stay read-only; container writes go to a separate writable layer."
+      }
+    ]
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "learner",
+      "type": "external",
+      "label": "You",
+      "sublabel": "docker pull node:22-slim",
+      "explanation": "A pull asks the registry for the layers named by the image reference."
+    },
+    {
+      "id": "registry",
+      "type": "cloud",
+      "label": "Registry",
+      "sublabel": "docker.io",
+      "tag": "default: Docker Hub",
+      "explanation": "The registry stores image manifests and layer blobs."
+    },
+    {
+      "id": "repository",
+      "type": "database",
+      "label": "Repository",
+      "sublabel": "library/node",
+      "explanation": "The repository groups related image versions for one project or product."
+    },
+    {
+      "id": "tag",
+      "type": "security",
+      "label": "Tag",
+      "sublabel": "22-slim",
+      "tag": "default: latest",
+      "explanation": "A tag is a movable human-friendly pointer to an image digest."
+    },
+    {
+      "id": "digest",
+      "type": "security",
+      "label": "Digest",
+      "sublabel": "content address",
+      "explanation": "A digest is a fixed content-based identity for an image manifest."
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Local image store",
+      "sublabel": "layers + metadata",
+      "explanation": "Cached layers appear as Already exists when a pull finds them locally."
+    },
+    {
+      "id": "layers",
+      "type": "database",
+      "label": "Image layers",
+      "sublabel": "read-only stack",
+      "explanation": "Each layer is a set of file changes; the image itself never changes."
+    },
+    {
+      "id": "container",
+      "type": "backend",
+      "label": "Running container",
+      "sublabel": "isolated process",
+      "emphasis": true,
+      "explanation": "Starting an image creates a container that mounts the image layers read-only."
+    },
+    {
+      "id": "writable",
+      "type": "database",
+      "label": "Writable layer",
+      "sublabel": "container-only changes",
+      "explanation": "Writes go here and disappear when the container is removed."
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Image reference",
+      "wraps": ["registry", "repository", "tag", "digest"],
+      "pad": 18
+    },
+    {
+      "kind": "security-group",
+      "label": "Runtime object",
+      "wraps": ["container", "writable"],
+      "pad": 18
+    }
+  ],
+  "connections": [
+    { "id": "pull", "from": "learner", "to": "registry", "label": "pull request", "variant": "emphasis" },
+    { "id": "registry-repository", "from": "registry", "to": "repository", "label": "contains" },
+    { "id": "repository-tag", "from": "repository", "to": "tag", "label": "named pointer" },
+    { "id": "tag-digest", "from": "tag", "to": "digest", "label": "resolves to" },
+    { "id": "registry-store", "from": "registry", "to": "store", "label": "download missing layers" },
+    { "id": "store-layers", "from": "store", "to": "layers", "label": "reuse cached layers" },
+    { "id": "layers-container", "from": "layers", "to": "container", "label": "mounted read-only" },
+    { "id": "container-writable", "from": "container", "to": "writable", "label": "writes go here", "variant": "emphasis" },
+    { "id": "writable-end", "from": "writable", "to": "container", "label": "removed with container", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Reference",
+      "items": [
+        "registry / repository : tag is human-friendly.",
+        "A digest is a stable content identity."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Layer reuse",
+      "items": [
+        "Already exists means a layer was already cached locally.",
+        "Image layers stay immutable; only the container layer changes."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Primary sources",
+      "items": [
+        "docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/",
+        "RESOURCES.md in this workspace"
+      ]
+    }
+  ]
+}

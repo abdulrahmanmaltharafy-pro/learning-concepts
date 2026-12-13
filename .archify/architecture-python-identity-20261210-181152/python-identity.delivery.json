@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "e2cd339e-1a7e-4182-9216-6796eb5d5fd2",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\learning_concepts\\.archify\\architecture-python-identity-20261210-181152\\candidate.json",
+  "output": "D:\\learning_concepts\\.archify\\architecture-python-identity-20261210-181152\\python-identity.html",
+  "specification": {
+    "sha256": "35f0eae12d4d28bb0ccd8c16a63da6f9b2c325d0cf108fbf5ac64eb50fdeed85",
+    "bytes": 2517
+  },
+  "artifact": {
+    "sha256": "989bf41784c6b8931ff96067ce5ff383c8fc33f46e0baf52adfdea322f2bf658",
+    "bytes": 949214
+  }
+}

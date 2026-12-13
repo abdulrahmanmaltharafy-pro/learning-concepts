@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 0001 — لماذا توجد أطر التكامل</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script src="../assets/theme.js" defer></script>
+<script src="../assets/quiz.js" defer></script>
+</head>
+<body>
+<header class="lesson-head">
+  <button class="theme-toggle" data-theme-toggle type="button">فاتح / داكن</button>
+  <p class="kicker"><span dir="ltr">Apache Camel · Phase 1 · Lesson 0001</span></p>
+  <h1>لماذا توجد أطر التكامل — وماذا يحلّها Apache Camel فعلاً</h1>
+  <p class="subtitle">تسعة روابط أو ستة. الفرق ليس في حجم الكود، بل في مَن يملك الترجمة ومَن يملك الفشل.</p>
+</header>
+
+<div class="win">
+  <strong>المكسب الملموس:</strong> بنهاية هذا الدرس تستطيع أن تنظر إلى تكامل محدّد وتقرّر — مع سبب — هل يحتاج
+  <span class="en">mediation layer</span>، أم <span class="en">broker</span>، أم بضعة أسطر من <span class="en">RestClient</span>.
+  وسترى بالضبط ما الذي يزيله Camel، دون أن تخلط بينه وبين <span class="en">broker</span> أو <span class="en">ESB</span>.
+</div>
+
+<h2>١. مشكلة دفع غالباً ما رأيتها</h2>
+<p>
+  <em>سيناريو تمثيلي مركّب، وليس عميلاً حقيقياً:</em> متجر إلكتروني يفوتر عبر أكثر من مزوّد دفع.
+  نظام <span class="en">Orders</span> يتحدث <span class="en">REST/JSON</span>. ونظام <span class="en">Billing</span>
+  ما زال يتحدث <span class="en">SOAP/XML</span> مع نظام مالي قديم. ونظام <span class="en">CRM</span>
+  يصدّر <span class="en">CSV</span> ليلياً عبر <span class="en">SFTP</span>. وعلى جانب المزوّدين: بوابة أوروبية
+  تقبل <span class="en">REST/JSON</span>، ومُحصّل محلي يصرّ على <span class="en">SOAP</span>، والعملاء يُبلَّغون عبر
+  <span class="en">SMTP</span>.
+</p>
+<p>
+  عملية <span class="en">charge</span> واحدة يجب أن: تتحقق من الفاتورة، وتختار المزوّد حسب العملة، وتترجم
+  الـ <span class="en">payload</span>، وتنادي المزوّد، وتعاود المحاولة عند فشل عابر، وتسجّل النتيجة، وتُبلّغ.
+  كل خطوة من هذه عادية. المشكلة أنها <em>الخطوات نفسها، معادة التنفيذ لكل زوج من الأنظمة</em>.
+</p>
+<p>
+  لاحظ من أين يأتي التعقيد فعلاً. لا شيء منه تقريباً هو عملك: السعر، والقواعد، والفاتورة.
+  معظمه <span class="en">transport</span> و<span class="en">format</span> و<span class="en">timing</span>
+  و<span class="en">failure</span> — وهو ما يسميه مهندسو التكامل تعقيداً <em>عرضياً</em>
+  (<span class="en">accidental complexity</span>). إنه موجود لأن الأنظمة تختلف، لا لأن العمل معقّد.
+</p>
+
+<h2>٢. مشكلة N×M</h2>
+<p>
+  عندما تربط الأنظمة ثنائياً (<span class="en">pairwise</span>) ينمو عدد الروابط أسرع من عدد الأنظمة.
+  هناك شكلان يهمّان:
+</p>
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr><th>الشكل</th><th>الروابط بلا mediation</th><th>الروابط مع mediator واحد</th><th>مثال</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>كل الأنظمة مع بعضها</td>
+      <td><code>n(n−1)/2</code></td>
+      <td><code>n</code></td>
+      <td>6 أنظمة: من 15 إلى 6</td>
+    </tr>
+    <tr>
+      <td>مجموعة A مع مجموعة B</td>
+      <td><code>|A| × |B|</code></td>
+      <td><code>|A| + |B|</code></td>
+      <td>3 × 3: من 9 إلى 6</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>
+  الصف الثاني هو حالة الدفع عندنا. وهو أيضاً سبب الإحساس بأن النمو مفاجئ: ثلاثة مزوّدين تعني تسعة روابط،
+  وخمسة مزوّدين تعني خمسة عشر، وكل رابط يحمل <span class="en">adapter</span> خاصاً بالبروتوكول،
+  و<span class="en">mapping</span> خاصاً به، وسياسة إعادة محاولة، وسطر <span class="en">log</span>.
+  النظام الجديد لا يضيف رابطاً واحداً؛ بل يضيف <em>رابطاً واحداً لكل نظام قائم في الجهة الأخرى</em>.
+</p>
+<div class="callout">
+  <strong>الاعتراض الأمين:</strong> الـ <span class="en">mediator</span> ليس مجانياً. يضيف قفزة
+  (<span class="en">hop</span>)، ونشراً (<span class="en">deployment</span>)، ومكاناً يمكن أن يتحول فيه كل شيء
+  إلى اقتران (<span class="en">coupling</span>) إن سمحت بذلك. المكسب ليس «صناديق أقل»، بل
+  <strong>مالك واحد للترجمة وسلوك الفشل</strong>. إن كان لديك نظامان ورابط واحد، فالـ
+  <span class="en">mediator</span> عبء صافٍ.
+</div>
+
+<h2>٣. ماذا تفعل طبقة الـ mediation فعلاً</h2>
+<p>
+  طبقة التكامل ليست ناقلاً سحرياً. إنها تتولى خمس مهام وإلا نُسخت في كل زوج من الأنظمة:
+</p>
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr><th>المهمة</th><th>ما تعنيه</th><th>ما يقدّمه Camel</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>الاتصال</td>
+      <td>التحدث ببروتوكول ونقل كل نظام</td>
+      <td><span class="en">component</span> لكل <span class="en">URI scheme</span>: <code class="en">http:</code>, <code class="en">file:</code>, <code class="en">sql:</code>, <code class="en">rabbitmq:</code></td>
+    </tr>
+    <tr>
+      <td>التحويل</td>
+      <td>مطابقة الـ <span class="en">payload</span> و<span class="en">data formats</span></td>
+      <td><span class="en">data formats</span> و<span class="en">type converters</span> وخطوات <span class="en">bean</span></td>
+    </tr>
+    <tr>
+      <td>التوجيه</td>
+      <td>تحديد وجهة الرسالة حسب المحتوى أو القواعد</td>
+      <td><span class="en">Enterprise Integration Patterns</span> مثل <code class="en">choice</code>, <code class="en">split</code>, <code class="en">aggregate</code></td>
+    </tr>
+    <tr>
+      <td>التحكم</td>
+      <td>إعادة المحاولة، والحد من المعدل، وإزالة التكرار، و<span class="en">dead-letter</span>، و<span class="en">timeout</span></td>
+      <td><span class="en">error handling</span> و<span class="en">redelivery</span> و<span class="en">idempotent consumer</span> و<span class="en">circuit breaker</span></td>
+    </tr>
+    <tr>
+      <td>المراقبة</td>
+      <td>رؤية ما تحرّك، وما فشل، وأين</td>
+      <td><span class="en">route IDs</span> و<span class="en">logs</span> و<span class="en">metrics</span> و<span class="en">health checks</span></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>
+  توثيق Camel نفسه صريح في الحدّ الفاصل: <strong>Camel مكتبة، وليس منصّة</strong>
+  (<span class="en">a library, not a platform</span>). إنه يُضمَّن داخل تطبيق <span class="en">Spring Boot</span>
+  ويُنشر كأي خدمة Java. وهو <em>ليس</em> <span class="en">message broker</span> — الاستدامة
+  (<span class="en">durability</span>) مسؤولية <span class="en">RabbitMQ</span> أو <span class="en">Kafka</span>،
+  وCamel فقط يتحدث إليهما. وهو <em>ليس</em> <span class="en">ESB</span> أيضاً: لا خادم مركزي، ولا
+  <span class="en">message store</span> مشترك، ولا محرّك تنسيق (<span class="en">orchestration engine</span>)
+  يحتفظ بحالة عملية طويلة الأمد. تلك فئات منتجات مختلفة.
+</p>
+
+<h2>٤. التكامل نفسه، بعد الوساطة</h2>
+<figure class="diagram wide">
+  <a href="../../../.archify/architecture-integration-mediation-20261213-232743/integration-mediation.html">
+    <img class="only-dark" src="../assets/diagrams/integration-mediation-dark.svg" alt="ثلاثة أنظمة داخلية على اليسار وثلاثة مزوّدين خارجيين على اليمين، كل واحد منها متصل برابط بروتوكول واحد موصوف إلى طبقة تكامل مركزية تشغّل Camel routes.">
+    <img class="only-light" src="../assets/diagrams/integration-mediation.svg" alt="ثلاثة أنظمة داخلية على اليسار وثلاثة مزوّدين خارجيين على اليمين، كل واحد منها متصل برابط بروتوكول واحد موصوف إلى طبقة تكامل مركزية تشغّل Camel routes.">
+  </a>
+  <figcaption>
+    <strong>كيف تقرأ هذا:</strong> الصندوق الأوسط تطبيق واحد، وليس خادماً منفصلاً.
+    كل صندوق خارجي يتصل مرة واحدة؛ والبروتوكول المكتوب على كل رابط هو البروتوكول الذي يتحدثه ذلك الطرف فعلاً.
+    <ol>
+      <li><strong>Orders إلى الطبقة:</strong> دخول <span class="en">REST/JSON</span>. لا حاجة لمعرفة أي مزوّد في جهة Orders.</li>
+      <li><strong>Billing إلى الطبقة:</strong> دخول <span class="en">SOAP/XML</span>. الطبقة تمتصّ الـ <span class="en">envelope</span> القديم.</li>
+      <li><strong>CRM إلى الطبقة:</strong> دخول <span class="en">CSV</span> عبر <span class="en">SFTP</span>. سحب ملف يتحول إلى رسالة.</li>
+      <li><strong>الطبقة إلى Payments:</strong> خروج <span class="en">REST/JSON</span> بأسماء حقول المزوّد نفسها.</li>
+      <li><strong>الطبقة إلى ERP:</strong> خروج <span class="en">SOAP/XML</span> دون أن يعرف Billing الفرق.</li>
+      <li><strong>الطبقة إلى Notifications:</strong> خروج <span class="en">SMTP</span> مدفوع بالقرار التوجيهي نفسه.</li>
+    </ol>
+    <strong>الخلاصة:</strong> العدد ينخفض من 9 روابط إلى 6، لكن التغيير الحقيقي أن الترجمة وإعادة المحاولة
+    أصبحتا في مكان واحد مملوك. إضافة مزوّد رابع الآن تضيف <em>رابطاً واحداً</em>، لا أربعة.
+    اضغط على المخطط لفتح النسخة التفاعلية. (شبكة 3×3 لا يمكن رسمها بلا تقاطعات — ولهذا فالمقارنة جدول في §٢،
+    والمخطط يعرض النتيجة بعد الوساطة.)
+  </figcaption>
+</figure>
+
+<h2>٥. قراءة الكود: قبل وبعد</h2>
+<p>
+  المقطَعان أدناه <strong>توضيحيان</strong> ولا يُنفَّذان في هذا الدرس؛ الـ <span class="en">route</span>
+  القابل للتشغيل يأتي في المرحلة الثانية. اقرأهما من أجل الشكل، لا للنسخ واللصق.
+</p>
+
+<h3>قبل — خدمة واحدة تملك كل زوج</h3>
+<pre><code>@Service
+public class PaymentService {
+
+    public PaymentResult charge(Payment payment) {
+        if (payment.currency().equals("EUR")) {
+            String json = euroMapper.toJson(payment);
+            try {
+                return euroClient.post("/v1/charges", json);
+            } catch (TransientException e) {
+                return euroClient.post("/v1/charges", json);   // retry once
+            }
+        }
+        if (payment.currency().equals("SAR")) {
+            String xml = sarMapper.toSoap(payment);
+            return sarClient.call("submitPayment", xml);       // no retry here
+        }
+        throw new IllegalArgumentException("Unsupported currency");
+    }
+}</code></pre>
+<p>
+  ثلاث مشكلات، وأولها فقط يتعلق بالطول. قاعدة التوجيه مدفونة في <span class="en">control flow</span>.
+  وسلوك إعادة المحاولة غير متسق بين المزوّدين — EUR يعيد المحاولة، وSAR لا، ولا شيء يقول لماذا.
+  وإضافة مزوّد تعني تعديل هذه الدالة واختباراتها وسجلاتها، والمزوّد التالي سينسخ الفرع الأول على الأرجح
+  لا الثاني.
+</p>
+
+<h3>بعد — route للقرار، وservices للقواعد</h3>
+<pre><code>@Component
+public class PaymentRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() {
+        from("direct:charge")
+            .routeId("payment-charge")
+            .log("Charging invoice ${header.invoiceId} in ${body[currency]}")
+            .choice()
+                .when(simple("${body[currency]} == 'EUR'"))
+                    .to("direct:charge-eur")
+                .when(simple("${body[currency]} == 'SAR'"))
+                    .to("direct:charge-sar")
+                .otherwise()
+                    .to("direct:charge-reject")
+            .end();
+
+        from("direct:charge-eur")
+            .routeId("provider-eur")
+            .bean(EuroTranslator.class)
+            .to("http://payments.example/v1/charges?httpMethod=POST")
+            .bean(EuroResultMapper.class);
+
+        from("direct:charge-sar")
+            .routeId("provider-sar")
+            .bean(SarTranslator.class)
+            .to("http://acquirer.example/soap?httpMethod=POST")
+            .bean(SarResultMapper.class);
+    }
+}</code></pre>
+<p>التوجيه نفسه، معبَّراً عنه كمسار بدل <code>if</code> متداخلة:</p>
+<div class="table-scroll">
+<table>
+  <thead><tr><th>الاستدعاء</th><th>ما يعلنه</th></tr></thead>
+  <tbody>
+    <tr><td><code>from("direct:charge")</code></td><td>هذا الـ <span class="en">route</span> يُدخَل إليه داخل العملية نفسها، بشكل متزامن، من <span class="en">endpoint</span> مسمّى.</td></tr>
+    <tr><td><code>routeId("payment-charge")</code></td><td>اسم ثابت. هذا ما يظهر في السجلات والـ <span class="en">metrics</span> وتفريغات الخيوط.</td></tr>
+    <tr><td><code>.log(...)</code></td><td>خطوة قراءة فقط. <code>${body[currency]}</code> و<code>${header.invoiceId}</code> يقرآن الرسالة، لا متغيّراً.</td></tr>
+    <tr><td><code>.choice() / .when() / .otherwise()</code></td><td>قرار التوجيه، معبَّراً عنه كخطوة من الدرجة الأولى لها اسم.</td></tr>
+    <tr><td><code>.to("direct:charge-eur")</code></td><td>تسليم الـ <span class="en">exchange</span> نفسه إلى route آخر — داخل العملية، ومتزامن.</td></tr>
+    <tr><td><code>.bean(...)</code></td><td>نداء <span class="en">Spring bean</span> قائم لديك. تحويل العمل يبقى Java، لا DSL.</td></tr>
+    <tr><td><code>.to("http://...?httpMethod=POST")</code></td><td><span class="en">producer endpoint</span>: الـ route يرسل إلى هنا. والـ <span class="en">scheme</span> يحدد النقل.</td></tr>
+  </tbody>
+</table>
+</div>
+<p>
+  والـ route نفسه بـ <span class="en">YAML DSL</span>، بالشكل الرسمي الموثّق في
+  <a href="https://camel.apache.org/when-to-use/">When to use Apache Camel</a>:
+</p>
+<pre><code>- route:
+    id: payment-charge
+    from:
+      uri: direct:charge
+      steps:
+        - log:
+            message: "Charging invoice ${header.invoiceId} in ${body[currency]}"
+        - choice:
+            when:
+              - expression:
+                  simple:
+                    expression: "${body[currency]} == 'EUR'"
+                steps:
+                  - to:
+                      uri: direct:charge-eur
+              - expression:
+                  simple:
+                    expression: "${body[currency]} == 'SAR'"
+                steps:
+                  - to:
+                      uri: direct:charge-sar
+            otherwise:
+              steps:
+                - to:
+                    uri: direct:charge-reject</code></pre>
+<div class="callout warn">
+  <strong>ما الذي <em>لم</em> ينتقل إلى الـ route:</strong> سياسة العملة، وحساب الرسوم، وقرار أن العملية مشروعة.
+  هذه تبقى في <span class="en">Spring services</span>. إن بدأ الـ route يحمل قواعد عمل، فقد أعدتَ بناء مشكلة
+  الـ <span class="en">ESB</span> بصياغة أفضل.
+</div>
+
+<h2>٦. ماذا يحدث عندما يعمل هذا الـ route</h2>
+<p>
+  لا تحتاج إلى الداخل لتقرأ route، لكن معرفة السلسلة تسهّل الدروس القادمة:
+</p>
+<ol>
+  <li><strong>البدء.</strong> يبني <span class="en">Camel Spring Boot starter</span> كائن <code>CamelContext</code> — وهو الـ <span class="en">runtime</span> الذي يملك الـ routes والـ components والـ converters — ويكتشف <span class="en">RouteBuilder beans</span> لديك.</li>
+  <li><strong>تشغيل الـ route.</strong> كل <span class="en">URI</span> في <code>from</code> ينشئ <em>consumer endpoint</em>. و<code>direct:</code> تعني «داخل الـ JVM نفسه، متزامن».</li>
+  <li><strong>الإرسال.</strong> يستخدم المستدعي <code>ProducerTemplate</code>: <code>sendBody("direct:charge", payment)</code>.</li>
+  <li><strong>إنشاء الـ Exchange.</strong> يلفّ الـ consumer الحمولة في <code>Exchange</code>: <span class="en">body</span> و<span class="en">headers</span> و<span class="en">properties</span> وحالة الخطأ وتوقّع الرد.</li>
+  <li><strong>تنفيذ الـ processors بالترتيب.</strong> <code>log</code> يقرأ التعبيرات، و<code>choice</code> يقيّم الشرط، و<code>to</code> يسلّم الـ exchange إلى الـ route التالي.</li>
+  <li><strong>إرسال الـ producer endpoint.</strong> يحوّل <span class="en">HTTP producer</span> الـ body وينفّذ النداء؛ والرد يستبدل جسم الرسالة.</li>
+  <li><strong>الإكمال.</strong> يكتمل الـ exchange ويستلم المستدعي النتيجة — أو الاستثناء، إن لم تتعافَ معالجة الأخطاء.</li>
+</ol>
+<p class="small">
+  هذه خريطة، لا جولة كاملة. الدرس 0002 يتتبّع <span class="en">exchange</span> واحداً عبر route يعمل فعلاً،
+  خطوة بخطوة، بما في ذلك مكان ظهور الفشل.
+</p>
+
+<h2>٧. أين يقع Camel بين الأدوات التي تعرفها</h2>
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr><th>الأداة</th><th>الدور</th><th>وحدة التركيب</th><th>الحالة</th><th>أفضل استخدام</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Apache Camel</strong></td><td>مكتبة وساطة وتوجيه</td><td><span class="en">route</span> (<code>from</code> ثم خطوات ثم <code>to</code>)</td><td>لكل <span class="en">exchange</span></td><td>بروتوكولات كثيرة وتوجيه وتحويل</td></tr>
+    <tr><td>Spring Integration</td><td>إطار تكامل داخل العملية</td><td><span class="en">channel + endpoint</span></td><td>لكل رسالة</td><td>تكامل خفيف داخل تطبيق Spring واحد</td></tr>
+    <tr><td>RabbitMQ</td><td><span class="en">message broker</span></td><td><span class="en">exchange, queue, binding</span></td><td>رسائل مستدامة</td><td>فصل المنتجين عن المستهلكين</td></tr>
+    <tr><td>MassTransit</td><td>إطار مراسلة .NET فوق broker</td><td><span class="en">consumer, saga</span></td><td>حالة <span class="en">saga</span></td><td>خدمات .NET تتشارك عقد broker</td></tr>
+    <tr><td>Camunda</td><td>محرّك سير عمل <span class="en">BPMN</span></td><td><span class="en">process definition</span></td><td>طويلة الأمد</td><td>مهام بشرية وموافقات وتنسيق طويل</td></tr>
+    <tr><td>ASP.NET Core middleware</td><td><span class="en">HTTP request pipeline</span></td><td><span class="en">middleware component</span></td><td>لكل طلب</td><td>هموم HTTP عرضية فقط</td></tr>
+  </tbody>
+</table>
+</div>
+<p>
+  سطران يستحقان التصريح. Camel و<span class="en">RabbitMQ</span>/<span class="en">MassTransit</span>
+  <strong>ليسا متنافسين</strong>: Camel غالباً هو ما يتحدث إلى الـ broker، وأقرب نظير لـ MassTransit في Camel
+  هو <span class="en">consumer route</span> مع <span class="en">saga</span>، لا route وحده.
+  وCamunda يحلّ مشكلة مختلفة — يتذكّر عملية لأيام؛ أما route في Camel فينسى الـ exchange في أجزاء من الثانية عادةً.
+</p>
+
+<h2>٨. متى يكون Camel الأداة الخطأ</h2>
+<ul>
+  <li><strong>نداء HTTP واحد مباشر.</strong> إن كان نظام الطلبات ينادي واجهة REST واحدة، استخدم عميل إطارك. Camel يضيف <span class="en">runtime</span> لتصحيحه بلا مكسب في التوجيه أو الوساطة.</li>
+  <li><strong>عملية منفردة بسيطة.</strong> قراءة ملف وكتابته في مكان آخر مقبولة ككود مكتبي؛ الإطار يستحق ثمنه عندما تتكاثر التكاملات.</li>
+  <li><strong>حين تحتاج <span class="en">iPaaS</span> مُداراً بواجهة إدارة.</strong> Camel إطار للمطوّرين. إن كان مستخدمون غير تقنيين يحتاجون لوحات تحكم وحوكمة، فتلك فئة منتج أخرى.</li>
+</ul>
+<p>
+  هذه حدود يصرّح بها المشروع نفسه، وليست انتقاداً. أداة تدّعي أنها تناسب كل شيء لا تناسب شيئاً.
+</p>
+
+<h2>٩. عادات تستحق التكوين الآن</h2>
+<ul>
+  <li><strong>سمِّ كل route.</strong> الـ route بلا اسم غير مرئي في السجلات والـ <span class="en">metrics</span> وتفريغات الخيوط.</li>
+  <li><strong>احفظ الحدّ.</strong> الـ routes تنسّق؛ والـ services تقرّر. راجع أي route بسؤال: «أي قاعدة عمل مخبأة هنا؟»</li>
+  <li><strong>صمّم الفشل أولاً.</strong> قبل المسار السعيد أجب: ما الذي يعيد المحاولة، وما الذي يذهب إلى <span class="en">dead-letter</span>، وما الذي هو <span class="en">idempotent</span>؟</li>
+  <li><strong>لا تسمّه ESB.</strong> الكلمة تحمل معمارية خادم مركزي لا يملكها Camel عمداً.</li>
+  <li><strong>دع الـ scheme يحمل النقل.</strong> تغيير <code>file:</code> إلى <code>ftp:</code> يجب ألا يعيد كتابة منطق الـ route.</li>
+</ul>
+
+<h2>١٠. تمارين — تصميم، لا كود</h2>
+<ol>
+  <li><strong>جرد (10 دقائق).</strong> اختر ثلاثة تكاملات بنيتها أو صنتها. اكتب لكل واحد: النقل الداخل، والنقل الخارج، وصيغة الـ <span class="en">payload</span>، ومتزامن أم غير متزامن، وما يحدث عند الفشل، و<em>مَن يملك إعادة المحاولة</em>. معظم الناس يكتشفون أن مالك إعادة المحاولة هو «لا أحد، صراحةً».</li>
+  <li><strong>عدّ (5 دقائق).</strong> أربعة أنظمة داخلية يجب أن يصل كل منها إلى خمسة مزوّدين. كم رابطاً بلا وساطة؟ وكم مع <span class="en">mediator</span> واحد؟ أي روابط تختفي، وأي معرفة يجب أن تبقى موجودة في مكان ما؟</li>
+  <li><strong>صنّف (10 دقائق).</strong> اختر <span class="en">plain client</span> أو <span class="en">broker</span> أو <span class="en">mediation layer</span> لكل حالة، مع جملة تبرير واحدة:
+    <br>(أ) خدمة طلبات تنادي واجهة حساب ضريبة واحدة؛
+    <br>(ب) ملف <span class="en">CSV</span> ليلي عبر <span class="en">SFTP</span> يجب أن يصبح قيود يومية في ERP؛
+    <br>(ج) ثلاثة مستهلكين داخليين يحتاجون كل حدث «تم إنشاء طلب»؛
+    <br>(د) نظام سياسات <span class="en">SOAP</span> يجب أن يخدم بوابة <span class="en">REST</span>.
+  </li>
+  <li><strong>اقرأ الـ route (10 دقائق).</strong> في route الـ Java في §٥، حدّد كل خطوة تنسيق محض وكل خطوة تخفي قاعدة عمل. ثم قل أي نداءات <code>.bean(...)</code> ستنقلها، ولماذا.</li>
+</ol>
+<p class="small">
+  أرسل إجاباتك للوكيل لمراجعتها قبل بدء الدرس 0002 — تمرين التصنيف هو البوابة الحقيقية لهذه المرحلة.
+</p>
+
+<h2>١١. اختبر فهمك</h2>
+
+<div class="quiz" data-quiz>
+  <p class="q">١. ماذا يقيس تعقيد N×M؟</p>
+  <div class="options">
+    <button class="opt">الروابط تبقى ثابتة</button>
+    <button class="opt" data-correct="true">الروابط تتضاعف سريعاً</button>
+    <button class="opt">الروابط تتراجع ببطء</button>
+  </div>
+  <p class="feedback">كل نظام يُضاف إلى جهة يحتاج رابطاً إلى كل نظام في الجهة الأخرى، فالنمو ضربي — 3 × 3 تسعة روابط، لا ستة.</p>
+</div>
+
+<div class="quiz" data-quiz>
+  <p class="q">٢. أفضل وصف لـ Apache Camel أنه…</p>
+  <div class="options">
+    <button class="opt">message broker مستقل</button>
+    <button class="opt">منصّة تكامل مُدارة</button>
+    <button class="opt" data-correct="true">مكتبة Java قابلة للتضمين</button>
+  </div>
+  <p class="feedback">Camel يُضمَّن في تطبيق Spring Boot أو Quarkus ويُنشر كأي خدمة Java. الاستدامة وتخزين الرسائل مسؤولية broker تتصل به.</p>
+</div>
+
+<div class="quiz" data-quiz>
+  <p class="q">٣. متى يكون Camel الخيار الخطأ؟</p>
+  <div class="options">
+    <button class="opt" data-correct="true">نداء HTTP واحد مباشر</button>
+    <button class="opt">بروتوكولات كثيرة معاً</button>
+    <button class="opt">نقل ملفات ليلي</button>
+  </div>
+  <p class="feedback">حين لا يوجد توجيه أو تحويل أو وساطة فشل تُضاف، فـ Camel عبء runtime. والحالتان الأخريان هما بالضبط ما بُني له.</p>
+</div>
+
+<div class="quiz" data-quiz>
+  <p class="q">٤. ما الذي يحمل رسالة واحدة عبر route؟</p>
+  <div class="options">
+    <button class="opt">كائن CamelContext</button>
+    <button class="opt" data-correct="true">مغلّف Exchange</button>
+    <button class="opt">سجل component</button>
+  </div>
+  <p class="feedback">الـ <code>Exchange</code> يحمل الـ body والـ headers والـ properties وحالة الخطأ لتدفق واحد. أما <code>CamelContext</code> فهو الـ runtime الذي يملك الـ routes، والـ components هي تطبيقات النقل.</p>
+</div>
+
+<h2>المصدر الأساسي</h2>
+<p>
+  اقرأ <a href="https://camel.apache.org/when-to-use/">When to use Apache Camel</a> (رسمي) بالتوازي مع هذا الدرس —
+  وخصوصاً قسم «When Camel might not be the best fit»، الذي يلخّصه هذا الدرس ولا يستبدله.
+  وللتعريف بكلمات Camel نفسها، راجع <a href="https://camel.apache.org/what-is-apache-camel/">What is Apache Camel?</a>.
+</p>
+<p class="small">
+  <strong>لمتابعة الجديد:</strong> <a href="https://camel.apache.org/blog/">مدونة Apache Camel</a> تنشر ملاحظات
+  الإصدارات وتحليلات أمنية وشروحات هندسية؛ والاشتراك في تغذيتها (<span class="en">feed</span>) أعلى إشارة لمتابعة
+  المشروع. المصادر المنسّقة في <a href="../RESOURCES.md">RESOURCES.md</a>.
+</p>
+
+<div class="callout">
+  <strong>معيار الإتمام:</strong> أن تذكر، لتكامل حقيقي واحد، لماذا يحتاج طبقة وساطة أو لا يحتاجها، وأن تشرح فرق
+  التسعة مقابل الستة دون النظر إلى هذه الصفحة. قراءتها ليست كالقدرة على ذلك.
+</div>
+
+<nav class="footer-nav">
+  <p>
+    <a href="../README.md">نظرة عامة على مساحة العمل</a> ·
+    <a href="../ROADMAP.md">خارطة الطريق</a> ·
+    <a href="../GLOSSARY.md">المصطلحات</a> ·
+    <a href="../RESOURCES.md">المصادر</a> ·
+    <a href="../learning-records/0001-prior-knowledge-and-mission.md">سجل التعلّم 0001</a>
+  </p>
+  <p class="small">
+    هل بقي شيء غير واضح؟ اسأل الوكيل — فذلك ما وُجد المعلّم لأجله. التالي: الدرس 0002،
+    الفرق بين المتزامن وغير المتزامن، ومتى يكون الـ broker هو الجواب كله.
+  </p>
+</nav>
+</body>
+</html>

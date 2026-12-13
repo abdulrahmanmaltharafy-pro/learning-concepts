@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "ترتيب استدعاء الـ decorators: من الخارج إلى الداخل",
+    "output": ".archify/sequence-decorator-call-order-20261210-182745/decorator-call-order.html",
+    "quality_profile": "showcase",
+    "locale": "ar"
+  },
+  "participants": [
+    { "id": "client", "type": "external", "label": "Client", "sublabel": "HTTP client" },
+    { "id": "handler", "type": "backend", "label": "Django Handler", "sublabel": "get_response()" },
+    { "id": "outer", "type": "security", "label": "@login_required", "sublabel": "outer wrapper" },
+    { "id": "inner", "type": "backend", "label": "@require_GET", "sublabel": "inner wrapper" },
+    { "id": "view", "type": "backend", "label": "view", "sublabel": "invoice_detail()" },
+    { "id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "ORM query" }
+  ],
+  "segments": [
+    { "from": 160, "to": 292, "label": "Call order: من الخارج إلى الداخل" },
+    { "from": 300, "to": 376, "label": "View" },
+    { "from": 384, "to": 452, "label": "Unwinding: العودة" }
+  ],
+  "messages": [
+    { "id": "http-get", "from": "client", "to": "handler", "y": 168, "label": "GET /invoices/42/", "variant": "emphasis" },
+    { "id": "handler-outer", "from": "handler", "to": "outer", "y": 200, "label": "dispatch to wrapper", "variant": "default", "note": "auth check" },
+    { "id": "outer-inner", "from": "outer", "to": "inner", "y": 252, "label": "call wrapped view", "variant": "default", "note": "method check" },
+    { "id": "inner-view", "from": "inner", "to": "view", "y": 304, "label": "invoice_detail(request, 42)", "variant": "emphasis" },
+    { "id": "view-db", "from": "view", "to": "db", "y": 332, "label": "ORM SELECT", "variant": "default" },
+    { "id": "db-view", "from": "db", "to": "view", "y": 360, "label": "row", "variant": "return" },
+    { "id": "view-inner", "from": "view", "to": "inner", "y": 388, "label": "HttpResponse 200", "variant": "return" },
+    { "id": "inner-outer", "from": "inner", "to": "outer", "y": 416, "label": "return response", "variant": "return" },
+    { "id": "outer-handler", "from": "outer", "to": "handler", "y": 444, "label": "response", "variant": "return" }
+  ],
+  "activations": [
+    { "participant": "handler", "from": 168, "to": 448, "type": "backend" },
+    { "participant": "outer", "from": 200, "to": 420, "type": "security" },
+    { "participant": "inner", "from": 252, "to": 392, "type": "backend" },
+    { "participant": "view", "from": 304, "to": 364, "type": "backend" },
+    { "participant": "db", "from": 332, "to": 336, "type": "database" }
+  ],
+  "cards": [
+    { "dot": "emerald", "title": "Import time: التطبيق", "items": ["التطبيق يحدث مرة واحدة عند تعريف الوحدة", "الأقرب إلى def يُطبَّق أولاً (bottom-up)", "الناتج يعاد ربطه بالاسم نفسه"] },
+    { "dot": "cyan", "title": "Request time: الاستدعاء", "items": ["الاستدعاء يمرّ عكس ترتيب الكتابة (top-down)", "كل طبقة تستطيع الردّ قبل أن تصل للـ view", "نفس نموذج الـ onion الذي في الـ middleware"] },
+    { "dot": "rose", "title": "لماذا يهم", "items": ["الرُّتب الحسّاسة (auth قبل التحقق من المدخلات) تعتمد على الترتيب", "الترتيب الخاطئ يغيّر السلوك بصمت"] }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "74fa4d6e-7a74-4623-8e4f-a4e6af178f28",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "D:\\learning_concepts\\.archify\\workflow-interaction-style-20261214-004031\\candidate.json",
+  "output": "D:\\learning_concepts\\.archify\\workflow-interaction-style-20261214-004031\\interaction-style.html",
+  "specification": {
+    "sha256": "bab072d72a4a8fad5bcea1de45ed842d52058aa410b40a909cab510564e0354f",
+    "bytes": 4110
+  },
+  "artifact": {
+    "sha256": "dba930a255d49b9e45f8b4512c7ddb1a1ccacac419be468833a231911a2441ef",
+    "bytes": 943779
+  }
+}

@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الدرس ٠٢ — دورة حياة الحاوية</title>
+  <link rel="stylesheet" href="../assets/course.css">
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <p class="kicker">الدرس ٠٢ · Container Lifecycle</p>
+    <h1>ماذا يحدث فعليًا حين تشغّل حاوية وتوقفها؟</h1>
+    <p class="cite">هدف هذا الدرس: أن تقرأ حالة أي حاوية من <code>docker ps --all</code>، وتعرف أي أمر نقلها إلى تلك الحالة، وتفهم لماذا تبقى بياناتها بعد الإيقاف ولا تبقى بعد الحذف. المدة: نحو ١٢ دقيقة.</p>
+  </header>
+
+  <section>
+    <h2>١. لماذا ندرس «الحالات» أصلًا؟</h2>
+    <p>
+      في الدرس ٠١ عرّفنا <span class="en">container</span> بأنها عملية معزولة. لكن عند العمل مع Docker لا تتعامل مع مفتاح بسيط للتشغيل والإيقاف؛ بل تتعامل مع <strong>كائن (<span class="en">object</span>) له حالات</strong>. الأمر الذي تنفّذه هو فعل انتقالي (<span class="en">transitional action</span>): ينقل الكائن من حالة إلى أخرى. إذا لم تفهم الحالات، فستظن أن <code>docker stop</code> و<code>docker rm</code> يفعلان الشيء نفسه، أو أن <code>docker run</code> يخلق الحاوية فقط.
+    </p>
+    <p>
+      الفكرة المحورية: <strong>الحاوية كائن، والعملية داخليًا شيء منفصل عن الكائن</strong>. قد تتوقف العملية بينما يبقى الكائن موجودًا ببياناته. قد يبقى الكائن «موقوفًا مؤقتًا» دون أن تختفي العملية. وقد يُحذف الكائن نهائيًا. كل حالة تخبرك بشيء مختلف عن مصير الطبقة القابلة للكتابة (<span class="en">writable layer</span>).
+    </p>
+    <div class="note">
+      <strong>ربط بخلفيتك:</strong> في <span class="en">ASP.NET Core</span> تفصل بين <span class="en">process</span> و<span class="en">configuration</span>. هنا الفصل أقوى: إعدادات الحاوية وصورتها وطبقتها القابلة للكتابة تبقى بعد أن تنتهي العملية، تمامًا كما تبقى ملفات المشروع بعد إغلاق الـ <span class="en">dotnet run</span>.
+    </div>
+  </section>
+
+  <section>
+    <h2>٢. تمييز أساسي: كائن موجود مقابل عملية شغّالة</h2>
+    <p>
+      قبل حفظ أي أمر، احفظ هذا التمييز. <span class="en">Docker daemon</span> يحتفظ بسجل لكل حاوية أنشأتها. هذا السجل هو الكائن. أما العملية فهي نتيجة تشغيل الأمر داخل ذلك الكائن. لذلك يظهر <code>docker ps --all</code> الحاويات حتى بعد أن تخرج؛ لأن السجل ما زال موجودًا. <a class="cite" href="https://docs.docker.com/reference/cli/docker/container/ls/">[docker container ls reference]</a>
+    </p>
+    <figure class="table-figure">
+      <table class="compare-table">
+        <caption>الفرق بين العملية والكائن</caption>
+        <thead>
+          <tr><th scope="col">محور المقارنة</th><th scope="col">Process (عملية)</th><th scope="col">Container object (كائن)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">أين يوجد؟</th><td>داخل <span class="en">namespace</span> في النواة</td><td>في ملفات الـ daemon وبياناته الوصفية</td></tr>
+          <tr><th scope="row">متى يبدأ؟</th><td>عند <code>start</code> أو <code>run</code></td><td>عند <code>create</code></td></tr>
+          <tr><th scope="row">متى ينتهي؟</th><td>عند خروج الأمر الرئيسي أو قتله</td><td>عند <code>rm</code> فقط</td></tr>
+          <tr><th scope="row">الطبقة القابلة للكتابة</th><td>تستخدمها أثناء التشغيل</td><td>تظل محفوظة بعد توقف العملية</td></tr>
+          <tr><th scope="row">كيف تراها؟</th><td><code>docker top</code> أو <code>docker logs</code></td><td><code>docker ps --all</code> و<code>docker inspect</code></td></tr>
+        </tbody>
+      </table>
+      <figcaption>الخلاصة: إيقاف العملية لا يمحو الكائن، وحذف الكائن يمحو الطبقة القابلة للكتابة.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>٣. الحالات واحدًا تلو الآخر</h2>
+    <p>كل حالة أدناه مُعرّفة من توثيق أوامر Docker الرسمي. اقرأ «ماذا يحدث داخليًا» قبل «متى تظهر».</p>
+
+    <h3><span class="en">Created</span> — جاهزة لكنها لم تُشغّل</h3>
+    <p>
+      <code>docker create IMAGE</code> ينشئ الكائن دون أن يشغّله. التوثيق يقول صراحة: الـ daemon ينشئ <span class="en">writable container layer</span> فوق الصورة ويجهّز الأمر المطلوب، ثم يطبع <span class="en">container ID</span>؛ الحالة الأولية هي <code>created</code>. هذا مفيد حين تريد إعداد الحاوية مسبقًا ثم بدءها لاحقًا. <a class="cite" href="https://docs.docker.com/reference/cli/docker/container/create/">[docker create reference]</a>
+    </p>
+
+    <h3><span class="en">Running</span> — العملية تعمل</h3>
+    <p>
+      <code>docker start</code> يشغّل حاوية متوقفة موجودة فعلًا، ويحافظ على كل تغييراتها السابقة. أمّا <code>docker run</code> فينفّذ <strong>create ثم start</strong> في أمر واحد: يسحب الصورة إن لم تكن موجودة، وينشئ الحاوية، ثم يبدأ الأمر داخلها. <a class="cite" href="https://docs.docker.com/reference/cli/docker/container/run/">[docker run reference]</a> <a class="cite" href="https://docs.docker.com/reference/cli/docker/container/start/">[docker start reference]</a>
+    </p>
+
+    <h3><span class="en">Paused</span> — كل العمليات مجمدة</h3>
+    <p>
+      <code>docker pause</code> يوقف كل العمليات داخل الحاوية. على Linux يستخدم <span class="en">freezer cgroup</span>؛ والفرق عن <code>SIGSTOP</code> أن العملية لا تستطيع ملاحظة أنها أُوقفت أو اعتراض الاستئناف. لذلك العودة تتم بـ <code>docker unpause</code> بنفس الحاوية وبياناتها. <a class="cite" href="https://docs.docker.com/reference/cli/docker/container/pause/">[docker pause reference]</a>
+    </p>
+
+    <h3><span class="en">Exited</span> — انتهت العملية، بقي الكائن</h3>
+    <p>
+      حين ينتهي الأمر الرئيسي، تنتقل الحاوية إلى <code>Exited</code>. ما زالت <span class="en">writable layer</span> محفوظة، ولهذا تستطيع إعادة تشغيلها بـ <code>docker start</code> فتجد ملفاتك كما تركتها. ويُسجّل <span class="en">exit code</span> يخبرك بكيفية الانتهاء: صفر يعني نجاحًا، وغير صفر يعني خطأً أو قتلًا. راقبه عبر <code>docker inspect</code> أو <code>docker ps --all</code>. <a class="cite" href="https://docs.docker.com/reference/cli/docker/container/ls/">[docker ps reference]</a>
+    </p>
+
+    <h3><span class="en">Restarting</span> — إعادة تشغيل لنفس الكائن</h3>
+    <p>
+      <code>docker restart</code> يوقف الحاوية ثم يبدأها مرة أخرى دون إنشاء كائن جديد. التوثيق يوضّح أن إيقاف الحاوية يرسل <code>SIGTERM</code> للعملية الرئيسية، ثم بعد مهلة انتظار <code>SIGKILL</code>؛ ويمكن ضبط مهلة الانتظار بـ <code>--timeout</code>. الافتراضي على Linux هو ١٠ ثوانٍ. يمكن أيضًا ضبط <span class="en">restart policy</span> عند الإنشاء بـ <code>--restart</code> (الافتراضي <code>no</code>) حتى تعيد Docker التشغيل تلقائيًا عند خروج الحاوية. <a class="cite" href="https://docs.docker.com/reference/cli/docker/container/restart/">[docker restart reference]</a> <a class="cite" href="https://docs.docker.com/reference/cli/docker/container/stop/">[docker stop reference]</a>
+    </p>
+
+    <h3><span class="en">Removed</span> — نهاية الكائن</h3>
+    <p>
+      <code>docker rm</code> يحذف الكائن. إن أردت حذف حاوية ما زالت تعمل فعليك <code>docker rm --force</code>، وهو يستخدم <code>SIGKILL</code>. وإن مرّرت <code>--rm</code> عند <code>docker run</code> فستُحذف الحاوية تلقائيًا عند خروجها مع مجلداتها المجهولة. <a class="cite" href="https://docs.docker.com/reference/cli/docker/container/rm/">[docker rm reference]</a>
+    </p>
+    <div class="note">
+      <strong>قاعدة أمان:</strong> لا تنفّذ <code>docker rm</code> ولا <code>docker rm --force</code> على جهازك دون إذن صريح منك. في هذا الدرس نكتفي بعرض الأوامر وشرحها، ولا نحذف أي كائن.
+    </div>
+  </section>
+
+  <section>
+    <h2>٤. جدول المقارنة: أي أمر تستخدمه؟</h2>
+    <figure class="table-figure">
+      <table class="compare-table">
+        <caption>create / run / start / pause / stop / rm</caption>
+        <thead>
+          <tr><th scope="col">الأمر</th><th scope="col">هل ينشئ كائنًا؟</th><th scope="col">هل يشغّل عملية؟</th><th scope="col">ماذا يبقى بعده؟</th><th scope="col">متى تختاره؟</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><code>docker create</code></th><td>نعم</td><td>لا</td><td>الكائن + طبقة قابلة للكتابة</td><td>تريد إعدادًا مسبقًا.</td></tr>
+          <tr><th scope="row"><code>docker run</code></th><td>نعم</td><td>نعم</td><td>حاوية تعمل أو خارجة حسب الأمر</td><td>الطريقة المعتادة للتشغيل.</td></tr>
+          <tr><th scope="row"><code>docker start</code></th><td>لا</td><td>نعم</td><td>نفس الكائن وبياناته السابقة</td><td>إعادة تشغيل حاوية متوقفة.</td></tr>
+          <tr><th scope="row"><code>docker pause</code></th><td>لا</td><td>لا (مجمدة)</td><td>العمليات موجودة لكنها لا تعمل</td><td>تجميد مؤقت ثم <code>unpause</code>.</td></tr>
+          <tr><th scope="row"><code>docker stop</code></th><td>لا</td><td>لا</td><td>الكائن + بياناته؛ العملية انتهت</td><td>إيقاف نظيف مع فرصة تنظيف.</td></tr>
+          <tr><th scope="row"><code>docker rm</code></th><td>لا</td><td>لا</td><td>لا شيء من الحاوية؛ الصورة باقية</td><td>حذف نهائي بعد الموافقة.</td></tr>
+        </tbody>
+      </table>
+      <figcaption>الخلاصة: <code>stop</code> ينهي العملية، <code>pause</code> يجمّدها، و<code>rm</code> يمحو الكائن نفسه.</figcaption>
+    </figure>
+
+    <h3>مقارنة ثانية: إيقاف نظيف مقابل قتل قسري</h3>
+    <figure class="table-figure">
+      <table class="compare-table">
+        <caption>SIGTERM then SIGKILL</caption>
+        <thead>
+          <tr><th scope="col">المحور</th><th scope="col"><code>docker stop</code></th><th scope="col"><code>docker rm --force</code></th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">الإشارة الأولى</th><td><code>SIGTERM</code> — طلب إغلاق</td><td><code>SIGKILL</code> — قتل مباشر</td></tr>
+          <tr><th scope="row">فرصة التنظيف</th><td>نعم، داخل مهلة الانتظار</td><td>لا</td></tr>
+          <tr><th scope="row">المهلة الافتراضية</th><td>١٠ ثوانٍ لحاويات Linux</td><td>لا مهلة</td></tr>
+          <tr><th scope="row">النتيجة</th><td>حالة <code>Exited</code></td><td>الحاوية محذوفة</td></tr>
+          <tr><th scope="row">الاستخدام</th><td>الإيقاف المعتاد</td><td>حالة طارئة وبإذن</td></tr>
+        </tbody>
+      </table>
+      <figcaption>مصدر السلوك: <a href="https://docs.docker.com/reference/cli/docker/container/stop/">docker stop</a> و<a href="https://docs.docker.com/reference/cli/docker/container/rm/">docker rm</a>.</figcaption>
+    </figure>
+  </section>
+
+  <section class="visual-maps">
+    <h2>٥. الخرائط البصرية: الحالات ومسار التشغيل</h2>
+    <p class="cite">
+      الرسوم بالإنجليزية، وطريقة قراءتها وشروحها بالعربية. اضغط أي حالة أو خطوة لعرض شرحها، ثم اقرأ خطوات سير العمل وجدول التفاعلات تحت كل رسم.
+    </p>
+
+    <div class="diagram-grid">
+      <figure class="diagram-card">
+        <iframe
+          src="../.archify/lifecycle-container-state-transitions-20261130-173508/container-state-transitions.html?theme=dark"
+          title="Container lifecycle states and transitions"
+          data-theme-sync loading="lazy"></iframe>
+        <figcaption>
+          <a href="../.archify/lifecycle-container-state-transitions-20261130-173508/container-state-transitions.html?theme=dark" data-theme-sync target="_blank" rel="noopener">Container state transitions</a>
+          — Created <span class="en">→</span> Running <span class="en">→</span> Exited <span class="en">→</span> Removed, مع فروع Paused وRestarting وOOM killed.
+        </figcaption>
+        <div class="diagram-notes">
+          <h3>كيف تقرأ هذا الرسم</h3>
+          <p>
+            اقرأ الصف العلوي من اليسار إلى اليمين كأنه القصة المعتادة. كل مربع هو <strong>حالة</strong>، وكل سهم هو <strong>أمر أو حدث ينقل الحاوية بين حالتين</strong>. المربعات أسفل الصف هي فروع لا تَلزم كل حاوية بمرّها. لاحظ أن السهم من <span class="en">Exited</span> إلى <span class="en">Removed</span> هو الذي يغيّن مصير البيانات.
+          </p>
+          <h3>خطوات سير العمل</h3>
+          <ol>
+            <li><code>docker create</code> ينشئ الكائن ويجهّز <span class="en">writable layer</span>؛ الحالة <span class="en">Created</span> ولا توجد عملية بعد.</li>
+            <li><code>docker start</code> أو <code>docker run</code> ينقل الحاوية إلى <span class="en">Running</span> عبر <span class="en">runc</span> والنواة.</li>
+            <li><code>docker pause</code> يجمّد العمليات عبر <span class="en">freezer cgroup</span>؛ و<code>docker unpause</code> يعيدها إلى <span class="en">Running</span>.</li>
+            <li><code>docker restart</code> يمرّ بـ <span class="en">Restarting</span> ثم يعود إلى <span class="en">Running</span> دون كائن جديد.</li>
+            <li>إذا نفدت الذاكرة، يقتل النواة العملية فتظهر <span class="en">OOM killed</span> ثم تُسجّل الحالة <span class="en">Exited</span> مع <span class="en">exit code</span> 137.</li>
+            <li>عند انتهاء الأمر الرئيسي تصل الحاوية إلى <span class="en">Exited</span>؛ بياناتها ما زالت محفوظة ويمكن إعادة تشغيلها.</li>
+            <li><code>docker rm</code> أو خيار <code>--rm</code> ينقلها إلى <span class="en">Removed</span>، وهنا فقط تُحذف الطبقة القابلة للكتابة.</li>
+          </ol>
+          <div class="table-figure interaction-table">
+            <table>
+              <caption>كيف تتفاعل الحالات والأوامر</caption>
+              <thead>
+                <tr><th scope="col">من</th><th scope="col">إلى</th><th scope="col">الحدث</th><th scope="col">ماذا يحدث للبيانات؟</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><span class="en">none</span></th><td><span class="en">Created</span></td><td><code>docker create</code></td><td>تُنشأ طبقة قابلة للكتابة فارغة.</td></tr>
+                <tr><th scope="row"><span class="en">Created</span></th><td><span class="en">Running</span></td><td><code>docker start</code></td><td>تُستخدم الطبقة نفسها.</td></tr>
+                <tr><th scope="row"><span class="en">Running</span></th><td><span class="en">Paused</span></td><td><code>docker pause</code></td><td>لا تغيير؛ العمليات مجمدة فقط.</td></tr>
+                <tr><th scope="row"><span class="en">Paused</span></th><td><span class="en">Running</span></td><td><code>docker unpause</code></td><td>تستأنف الكتابة كما كانت.</td></tr>
+                <tr><th scope="row"><span class="en">Running</span></th><td><span class="en">Exited</span></td><td>انتهاء العملية</td><td>الطبقة محفوظة على القرص.</td></tr>
+                <tr><th scope="row"><span class="en">Exited</span></th><td><span class="en">Running</span></td><td><code>docker start</code></td><td>ترى الملفات التي كتبتها سابقًا.</td></tr>
+                <tr><th scope="row"><span class="en">Exited</span></th><td><span class="en">Removed</span></td><td><code>docker rm</code> / <code>--rm</code></td><td>تُحذف الطبقة نهائيًا.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">الخلاصة: كل انتقال قبل <span class="en">Removed</span> يحفظ بياناتك؛ الانتقال إلى <span class="en">Removed</span> هو الذي يمحوها.</p>
+        </div>
+      </figure>
+
+      <figure class="diagram-card">
+        <iframe
+          src="../.archify/workflow-docker-run-startup-20261130-173508/docker-run-startup.html?theme=dark"
+          title="What docker run does step by step"
+          data-theme-sync loading="lazy"></iframe>
+        <figcaption>
+          <a href="../.archify/workflow-docker-run-startup-20261130-173508/docker-run-startup.html?theme=dark" data-theme-sync target="_blank" rel="noopener">What docker run does</a>
+          — client <span class="en">→</span> image check <span class="en">→</span> create <span class="en">→</span> containerd <span class="en">→</span> runc <span class="en">→</span> kernel <span class="en">→</span> process.
+        </figcaption>
+        <div class="diagram-notes">
+          <h3>كيف تقرأ هذا الرسم</h3>
+          <p>
+            المسارات الأفقية هي صلاحيات مختلفة: <span class="en">client</span> يرسل الطلب، <span class="en">daemon</span> يقرر ويجهّز، <span class="en">containerd</span> و<span class="en">runc</span> ينفّذان، والنواة تمنح العزل. اقرأ من اليسار إلى اليمين؛ الفرع النازل إلى <span class="en">Writable layer</span> يوضّح أين تذهب كتاباتك.
+          </p>
+          <h3>خطوات سير العمل</h3>
+          <ol>
+            <li>تكتب <code>docker run nginx</code>، فيستقبل <span class="en">Docker client</span> الأمر.</li>
+            <li>العميل يرسل طلب <span class="en">Docker API</span> إلى الـ daemon.</li>
+            <li>الـ daemon يفحص <span class="en">local image store</span>؛ إن كانت الطبقات ناقصة يسحبها من <span class="en">registry</span>.</li>
+            <li>يبدأ <span class="en">create</span>: يجهّز الإعدادات والأمر الافتراضي ويضيف طبقة <span class="en">writable layer</span> فوق الصورة.</li>
+            <li>يسلّم <span class="en">containerd</span> المواصفة إلى <span class="en">runc</span>، فيطلب من النواة <span class="en">namespaces</span> و<span class="en">cgroups</span>.</li>
+            <li>النواة تبدأ العملية، فتصبح الحاوية <span class="en">Running</span>.</li>
+            <li>الـ daemon يلتقط <code>stdout</code> و<code>stderr</code> لتعرضها لاحقًا عبر <code>docker logs</code>.</li>
+          </ol>
+          <div class="table-figure interaction-table">
+            <table>
+              <caption>من يفعل ماذا في مسار <code>docker run</code></caption>
+              <thead>
+                <tr><th scope="col">المرحلة</th><th scope="col">المكوّن</th><th scope="col">المدخل</th><th scope="col">المخرج</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">طلب</th><td><span class="en">client</span></td><td>أمر من الطرفية</td><td>طلب Docker API</td></tr>
+                <tr><th scope="row">صورة</th><td><span class="en">daemon</span></td><td>اسم الصورة</td><td>طبقات جاهزة محليًا</td></tr>
+                <tr><th scope="row">إنشاء</th><td><span class="en">daemon</span></td><td>الصورة + الإعدادات</td><td>كائن + writable layer</td></tr>
+                <tr><th scope="row">تفويض</th><td><span class="en">containerd</span></td><td>طلب إنشاء وتشغيل</td><td>مواصفة <span class="en">OCI</span></td></tr>
+                <tr><th scope="row">عزل</th><td><span class="en">runc</span> + <span class="en">kernel</span></td><td>مواصفة OCI</td><td>عملية برؤية وحدود</td></tr>
+                <tr><th scope="row">سجلات</th><td><span class="en">daemon</span></td><td>مخرجات العملية</td><td>ما تعرضه <code>docker logs</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">الخلاصة: <code>docker run</code> ليس أمرًا واحدًا داخليًا؛ هو create ثم start، وكل خطوة لها مكوّن مسؤول.</p>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>٦. تجربة عملية مقترحة (بإذنك فقط)</h2>
+    <p>
+      بما أن الـ daemon كان غير متاح في الدرس ٠١، لم أنفّذ شيئًا بعد. الأوامر التالية <strong>قراءة فقط</strong> وآمنة، وسأشرحها قبل أي تشغيل:
+    </p>
+    <ul>
+      <li><code>docker ps --all</code> — يعرض <em>كل</em> الحاويات، بما فيها الخارجة؛ العمود <code>STATUS</code> هو حالتها.</li>
+      <li><code>docker inspect CONTAINER</code> — يعرض بيانات الكائن؛ ابحث عن <code>State.Status</code> و<code>State.ExitCode</code>.</li>
+      <li><code>docker logs CONTAINER</code> — يقرأ ما التقطه الـ daemon من <code>stdout</code> و<code>stderr</code>.</li>
+      <li><code>docker top CONTAINER</code> — يعرض العمليات داخل الحاوية دون تغييرها.</li>
+    </ul>
+    <p>ثم، إن وافقت على إنشاء حاوية قابلة للإزالة في بيئة معزولة، جرّب هذا التسلسل:</p>
+<pre>$ docker create --name lab-lifecycle alpine sh -c 'echo hello > /tmp/note.txt; sleep 60'
+$ docker ps --all
+$ docker start lab-lifecycle
+$ docker pause lab-lifecycle
+$ docker ps --all
+$ docker unpause lab-lifecycle
+$ docker stop lab-lifecycle
+$ docker ps --all
+$ docker start lab-lifecycle
+$ docker exec lab-lifecycle cat /tmp/note.txt
+$ docker rm --force lab-lifecycle</pre>
+    <p class="cite">
+      شرح مختصر: <code>alpine</code> صورة صغيرة؛ <code>sh -c '...; sleep 60'</code> يكتب ملفًا ثم يبقي العملية حيّة؛ <code>docker exec</code> يقرأ الملف من الطبقة القابلة للكتابة؛ و<code>docker rm --force</code> في السطر الأخير <strong>حذف</strong> ولن أنفّذه دون موافقتك الصريحة.
+    </p>
+    <figure class="table-figure">
+      <table class="reference-table">
+        <caption>ماذا تتوقع أن ترى؟</caption>
+        <thead>
+          <tr><th scope="col">بعد الأمر</th><th scope="col">الحالة المتوقعة</th><th scope="col">ماذا يعني هذا؟</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><code>docker create</code></th><td>Created</td><td>الكائن موجود ولا عملية تعمل.</td></tr>
+          <tr><th scope="row"><code>docker start</code></th><td>Up</td><td>العملية بدأت داخل الحاوية.</td></tr>
+          <tr><th scope="row"><code>docker pause</code></th><td>Up (Paused)</td><td>العملية موجودة ومجمدة.</td></tr>
+          <tr><th scope="row"><code>docker stop</code></th><td>Exited</td><td>انتهت العملية وبقي الكائن.</td></tr>
+          <tr><th scope="row"><code>docker start</code> مجددًا</th><td>Up</td><td>نفس الكائن وبياناته السابقة.</td></tr>
+          <tr><th scope="row"><code>docker rm --force</code></th><td>غير مدرجة</td><td>حُذف الكائن وطبقته القابلة للكتابة.</td></tr>
+        </tbody>
+      </table>
+      <figcaption>إن اختلفت النتيجة، أرسل لي مخرج <code>docker ps --all</code> وسأفسّره معك.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>٧. بطاقات المفاهيم: كل ما ظهر في الدرس</h2>
+    <figure class="table-figure">
+      <table class="concept-table">
+        <caption>مرجع سريع لمفاهيم الدرس ٠٢</caption>
+        <thead>
+          <tr><th>المصطلح</th><th>التعريف</th><th>دوره في الدرس</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="en">Lifecycle</span> (دورة حياة)</td><td>مجموعة الحالات التي يمرّ بها كائن الحاوية من إنشائه إلى حذفه.</td><td>الإطار الذي نقرأ به أوامر Docker.</td></tr>
+          <tr><td><span class="en">Container object</span> (كائن الحاوية)</td><td>سجل يحتفظ به الـ daemon للإعدادات والصورة والطبقة القابلة للكتابة.</td><td>يبقى بعد توقف العملية.</td></tr>
+          <tr><td><span class="en">Created</span></td><td>حالة كائن جاهز بلا عملية شغّالة.</td><td>نتيجة <code>docker create</code>.</td></tr>
+          <tr><td><span class="en">Running</span></td><td>حالة تعمل فيها العملية الرئيسية للحاوية.</td><td>نتيجة <code>docker start</code> أو <code>docker run</code>.</td></tr>
+          <tr><td><span class="en">Paused</span></td><td>حالة أُجمّدت فيها كل عمليات الحاوية دون إزالتها.</td><td>نتيجة <code>docker pause</code>.</td></tr>
+          <tr><td><span class="en">Freezer cgroup</span></td><td>آلية نواة لتجميد العمليات لا يمكن للعملية كشفها أو منعها.</td><td>تفسّر سلوك <code>docker pause</code>.</td></tr>
+          <tr><td><span class="en">Exited</span></td><td>حالة انتهت فيها العملية الرئيسية وبقي الكائن وبياناته.</td><td>تسمح بإعادة التشغيل دون فقدان الملفات.</td></tr>
+          <tr><td><span class="en">Exit code</span> (رمز الخروج)</td><td>رقم يسجّله النظام عند انتهاء العملية؛ صفر للنجاح وغير صفر للخطأ.</td><td>يساعد في تشخيص سبب التوقف.</td></tr>
+          <tr><td><span class="en">OOM killed</span></td><td>إنهاء العملية لأنها تجاوزت حد الذاكرة؛ يُسجّل غالبًا برمز 137.</td><td>مثال على نهاية غير طبيعية.</td></tr>
+          <tr><td><span class="en">Restarting</span></td><td>حالة انتقالية يوقف فيها Docker الحاوية ثم يبدأها من جديد.</td><td>نتيجة <code>docker restart</code> أو سياسة إعادة التشغيل.</td></tr>
+          <tr><td><span class="en">Restart policy</span></td><td>قاعدة تُضبط بـ <code>--restart</code> تحدد ما يفعله Docker عند خروج الحاوية.</td><td>الافتراضي <code>no</code>.</td></tr>
+          <tr><td><code>SIGTERM</code> / <code>SIGKILL</code></td><td>إشارة طلب إغلاق تسمح بالتنظيف، ثم إشارة قتل لا يمكن اعتراضها.</td><td>تفسّر الفرق بين <code>stop</code> و<code>rm --force</code>.</td></tr>
+          <tr><td><span class="en">Grace period</span> (مهلة انتظار)</td><td>المدة التي ينتظرها الـ daemon بعد <code>SIGTERM</code> قبل <code>SIGKILL</code>.</td><td>الافتراضي ١٠ ثوانٍ لحاويات Linux.</td></tr>
+          <tr><td><span class="en">Removed</span></td><td>حالة نهائية حُذف فيها الكائن والطبقة القابلة للكتابة.</td><td>نتيجة <code>docker rm</code> أو <code>--rm</code>.</td></tr>
+          <tr><td><code>--rm</code></td><td>خيار يحذف الحاوية تلقائيًا عند خروجها.</td><td>مفيد للوظائف القصيرة، لكنه حذف تلقائي.</td></tr>
+          <tr><td><span class="en">Log capture</span></td><td>التقاط الـ daemon لمخرجات <code>stdout</code> و<code>stderr</code> من العملية.</td><td>ما تعرضه <code>docker logs</code>.</td></tr>
+          <tr><td><code>docker inspect</code></td><td>أمر قراءة يعرض بيانات الحاوية الخام بما فيها الحالة ورمز الخروج.</td><td>أداة التشخيص الأساسية.</td></tr>
+        </tbody>
+      </table>
+      <figcaption>للتوسّع في أي تعريف، راجع <a href="../GLOSSARY.md">GLOSSARY.md</a>.</figcaption>
+    </figure>
+
+    <h3>كيف ترتبط المفاهيم ببعضها</h3>
+    <figure class="table-figure">
+      <table class="reference-table">
+        <caption>خريطة التفاعل بين مفاهيم الدرس ٠٢</caption>
+        <thead>
+          <tr><th scope="col">المفهوم الأول</th><th scope="col">المفهوم الثاني</th><th scope="col">نوع العلاقة</th><th scope="col">مثال</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><code>docker run</code></th><td><code>docker create</code> + <code>docker start</code></td><td>تحلّل إلى خطوتين</td><td>تجهيز الكائن ثم تشغيل العملية.</td></tr>
+          <tr><th scope="row"><span class="en">Created</span></th><td><span class="en">Writable layer</span></td><td>تجهيز</td><td>الطبقة تُنشأ قبل تشغيل أي عملية.</td></tr>
+          <tr><th scope="row"><span class="en">Running</span></th><td><span class="en">Paused</span></td><td>تجميد عكسي</td><td><code>pause</code> ثم <code>unpause</code>.</td></tr>
+          <tr><th scope="row"><span class="en">Paused</span></th><td><span class="en">Freezer cgroup</span></td><td>آلية</td><td>النواة تجمّد العمليات.</td></tr>
+          <tr><th scope="row"><code>docker stop</code></th><td><code>SIGTERM</code> / <code>SIGKILL</code></td><td>إشارات</td><td>إغلاق مهذّب ثم قسري إن لزم.</td></tr>
+          <tr><th scope="row"><span class="en">Exited</span></th><td><span class="en">Exit code</span></td><td>تسجيل نتيجة</td><td>صفر أو 137 أو غيرها.</td></tr>
+          <tr><th scope="row"><span class="en">Exited</span></th><td><span class="en">Running</span></td><td>إعادة تشغيل</td><td><code>docker start</code> يعيد نفس الكائن.</td></tr>
+          <tr><th scope="row"><span class="en">Exited</span></th><td><span class="en">Removed</span></td><td>حذف</td><td><code>docker rm</code> يمحو الطبقة القابلة للكتابة.</td></tr>
+          <tr><th scope="row"><span class="en">Restart policy</span></th><td><span class="en">Restarting</span></td><td>تحكّم تلقائي</td><td><code>--restart unless-stopped</code> مثلًا.</td></tr>
+          <tr><th scope="row"><span class="en">containerd</span></th><td><span class="en">runc</span></td><td>تفويض</td><td>مواصفة OCI تصل إلى Runtime.</td></tr>
+        </tbody>
+      </table>
+    </figure>
+  </section>
+
+  <section>
+    <h2>٨. اختبر فهمك</h2>
+    <p class="cite">كل سؤال له إجابة واحدة؛ اختر ثم ستحصل على ردّ فوري. الهدف استرجاع الفكرة لا حفظ الكلمات.</p>
+
+    <fieldset class="quiz" data-answer="B"
+      data-correct="صحيح — docker create يجهّز الكائن والطبقة القابلة للكتابة دون تشغيل العملية."
+      data-wrong="ليست هذه: docker create يترك الحاوية في Created بلا عملية شغّالة.">
+      <legend>١ — أي أمر يضع الحاوية في حالة Created دون تشغيلها؟</legend>
+      <ul>
+        <li><label><input type="radio" name="q1" value="A"> docker run</label></li>
+        <li><label><input type="radio" name="q1" value="B"> docker create</label></li>
+        <li><label><input type="radio" name="q1" value="C"> docker start</label></li>
+        <li><label><input type="radio" name="q1" value="D"> docker restart</label></li>
+      </ul>
+      <div class="feedback" aria-live="polite"></div>
+    </fieldset>
+
+    <fieldset class="quiz" data-answer="C"
+      data-correct="صحيح — stop يرسل SIGTERM ثم SIGKILL بعد مهلة، فيبقى الكائن بحالته Exited."
+      data-wrong="ليست هذه: stop ينهي العملية ويبقي الكائن؛ rm هو الذي يحذفه.">
+      <legend>٢ — ماذا يبقى بعد docker stop؟</legend>
+      <ul>
+        <li><label><input type="radio" name="q2" value="A"> لا شيء؛ الحاوية محذوفة</label></li>
+        <li><label><input type="radio" name="q2" value="B"> عملية مجمدة فقط</label></li>
+        <li><label><input type="radio" name="q2" value="C"> الكائن والطبقة القابلة للكتابة</label></li>
+        <li><label><input type="radio" name="q2" value="D"> صورة جديدة</label></li>
+      </ul>
+      <div class="feedback" aria-live="polite"></div>
+    </fieldset>
+
+    <fieldset class="quiz" data-answer="A"
+      data-correct="صحيح — pause يستخدم freezer cgroup على Linux، فلا تستطيع العملية اكتشاف التجميد."
+      data-wrong="ليست هذه: pause يستخدم freezer cgroup، لا SIGSTOP ولا SIGKILL.">
+      <legend>٣ — أي آلية نواة يستخدمها docker pause على Linux؟</legend>
+      <ul>
+        <li><label><input type="radio" name="q3" value="A"> freezer cgroup</label></li>
+        <li><label><input type="radio" name="q3" value="B"> SIGKILL</label></li>
+        <li><label><input type="radio" name="q3" value="C"> OOM killer</label></li>
+        <li><label><input type="radio" name="q3" value="D"> hypervisor</label></li>
+      </ul>
+      <div class="feedback" aria-live="polite"></div>
+    </fieldset>
+
+    <fieldset class="quiz" data-answer="D"
+      data-correct="صحيح — rm يحذف الكائن والطبقة القابلة للكتابة، لكن الصورة تبقى كما هي."
+      data-wrong="ليست هذه: حذف الحاوية لا يمس الصورة ولا طبقاتها.">
+      <legend>٤ — أي جزء يُحذف عند docker rm؟</legend>
+      <ul>
+        <li><label><input type="radio" name="q4" value="A"> الصورة وطبقاتها فقط</label></li>
+        <li><label><input type="radio" name="q4" value="B"> السجل فقط</label></li>
+        <li><label><input type="radio" name="q4" value="C"> نواة المضيف</label></li>
+        <li><label><input type="radio" name="q4" value="D"> كائن الحاوية وطبقتها القابلة للكتابة</label></li>
+      </ul>
+      <div class="feedback" aria-live="polite"></div>
+    </fieldset>
+
+    <fieldset class="quiz" data-answer="B"
+      data-correct="صحيح — docker run ينفّذ create ثم start داخل أمر واحد."
+      data-wrong="ليست هذه: run يجمع بين create وstart.">
+      <legend>٥ — كيف نفهم docker run من الداخل؟</legend>
+      <ul>
+        <li><label><input type="radio" name="q5" value="A"> start فقط</label></li>
+        <li><label><input type="radio" name="q5" value="B"> create ثم start</label></li>
+        <li><label><input type="radio" name="q5" value="C"> pull ثم rm</label></li>
+        <li><label><input type="radio" name="q5" value="D"> pause ثم unpause</label></li>
+      </ul>
+      <div class="feedback" aria-live="polite"></div>
+    </fieldset>
+  </section>
+
+  <section>
+    <h2>المصادر الأساسية للقراءة</h2>
+    <p>
+      بُني هذا الدرس على مراجع أوامر Docker الرسمية:
+      <a href="https://docs.docker.com/reference/cli/docker/container/create/">docker container create</a>،
+      <a href="https://docs.docker.com/reference/cli/docker/container/run/">docker container run</a>،
+      <a href="https://docs.docker.com/reference/cli/docker/container/start/">docker container start</a>،
+      <a href="https://docs.docker.com/reference/cli/docker/container/pause/">docker container pause</a>،
+      <a href="https://docs.docker.com/reference/cli/docker/container/stop/">docker container stop</a>،
+      <a href="https://docs.docker.com/reference/cli/docker/container/restart/">docker container restart</a>،
+      <a href="https://docs.docker.com/reference/cli/docker/container/rm/">docker container rm</a>،
+      <a href="https://docs.docker.com/reference/cli/docker/container/ls/">docker container ls</a>.
+      كل المصادر مفهرسة في <a href="../RESOURCES.md">RESOURCES.md</a>.
+    </p>
+    <p><strong>اسألني دائمًا</strong> عن أي حالة لم تتضح، أو اطلب مثالًا من <span class="en">.NET</span> أو <span class="en">Spring Boot</span> يوضّح الفرق بين إيقاف العملية وحذف الكائن.</p>
+    <ul class="links">
+      <li><a href="../reference/concepts-recap.html">مرجع المفاهيم — مراجعة سريعة</a></li>
+      <li><a href="../GLOSSARY.md">GLOSSARY.md</a></li>
+      <li><a href="../reference/glossary.html">مرجع المصطلحات للطباعة</a></li>
+      <li><a href="../RESOURCES.md">RESOURCES.md</a></li>
+      <li><a href="0001-containerization-fundamentals.html">الدرس ٠١</a></li>
+    </ul>
+  </section>
+
+  <footer>
+    التالي إن شاء الله: الدرس ٠٣ — الصور والطبقات وbuild cache، كيف تُبنى الصورة ولماذا تُعاد الطبقات استخدامها. لا تنتقل قبل أن تجيب عن أسئلة هذا الدرس أو تخبرني أنها واضحة.
+  </footer>
+</main>
+<script src="../assets/quiz.js"></script>
+</body>
+</html>

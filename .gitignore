@@ -1,0 +1,38 @@
+# OS and editor noise
+Thumbs.db
+desktop.ini
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+
+# Node tooling (diagram exporters, future UI)
+node_modules/
+npm-debug.log*
+
+# Java / Maven build output (Camel project starts in Phase 2)
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
+
+# Python caches (Django workspace)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.sqlite3
+
+# Local scratch space
+tmp/
+*.log

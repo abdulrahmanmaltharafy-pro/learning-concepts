@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\learning_concepts\\docker_learning\\.archify\\workflow-docker-run-startup-20261130-173508\\candidate.json",
+    "sha256": "c5d39da54ac54449c101c37dc5ce5337b943bc2e365c951efbc59b54d43a0d05",
+    "bytes": 4966
+  },
+  "artifact": {
+    "path": "D:\\learning_concepts\\docker_learning\\.archify\\workflow-docker-run-startup-20261130-173508\\docker-run-startup.html",
+    "sha256": "5926da705429445f1081aee170b450be664992685fb65aa76604a23341661e4c",
+    "bytes": 943657
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\learning_concepts\\docker_learning\\.archify\\workflow-docker-run-startup-20261130-173508\\docker-run-startup.finalize.json",
+    "summaryReceipt": "D:\\learning_concepts\\docker_learning\\.archify\\workflow-docker-run-startup-20261130-173508\\docker-run-startup.finalize-summary.json",
+    "browserCheckReceipt": "D:\\learning_concepts\\docker_learning\\.archify\\workflow-docker-run-startup-20261130-173508\\docker-run-startup.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 11006,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

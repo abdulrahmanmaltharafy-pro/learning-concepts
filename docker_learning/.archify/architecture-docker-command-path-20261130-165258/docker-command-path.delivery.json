@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "8a1b6cf3-fe31-4430-93f8-4e09c4c8f07a",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\learning_concepts\\docker_learning\\.archify\\architecture-docker-command-path-20261130-165258\\candidate.json",
+  "output": "D:\\learning_concepts\\docker_learning\\.archify\\architecture-docker-command-path-20261130-165258\\docker-command-path.html",
+  "specification": {
+    "sha256": "56f2fdc2e8fee3bffcb93ff822202a5df65f0fceae82bc9e94198b4a4de2f713",
+    "bytes": 4575
+  },
+  "artifact": {
+    "sha256": "65338be443305510192bff7fcea4367ea59c5b3c8cfe34b43e4e702de8b055a2",
+    "bytes": 942704
+  }
+}

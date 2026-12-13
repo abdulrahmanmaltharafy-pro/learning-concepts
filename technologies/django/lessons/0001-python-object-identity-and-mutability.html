@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 0001 — الهوية والـ mutability في Python</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script src="../assets/theme.js" defer></script>
+<script src="../assets/quiz.js" defer></script>
+</head>
+<body>
+<header class="lesson-head">
+  <button class="theme-toggle" data-theme-toggle type="button">فاتح / داكن</button>
+  <p class="kicker">Django · Phase 0 · الدرس 0001</p>
+  <h1>الهوية والـ mutability في Python</h1>
+  <p class="subtitle">الفجوة في النموذج الذهني التي تصطدم بها فعلاً قادماً من C# — والتي سيعاقبك Django على تجاهلها.</p>
+</header>
+
+<div class="win">
+  <strong>المكسب الملموس:</strong> بعد هذا الدرس تستطيع أن تتوقع — قبل تشغيل أي كود — هل تغيير <code>b</code> بعد <code>b = a</code> سيغيّر <code>a</code> أيضاً أم لا، لأي نوع كان.
+</div>
+
+<h2>1. المتغيرات روابط (bindings) لا صناديق</h2>
+<p>في C# تتصرف الـ reference types مثل Python هنا بالضبط: <code>b = a</code> تنسخ الـ reference، واسمان يشيران إلى
+الكائن نفسه، وأي تعديل عبر <code>b</code> يراه <code>a</code>. الفرق الحادّ أن في Python
+<strong>كل شيء</strong> كائن بهذا المعنى — الأعداد، النصوص، الدوال نفسها — وأن المتغير مجرد
+<em>binding</em>: اسم مرتبط بكائن، وليس خانة (slot) ذات نوع كما في C#.</p>
+<pre><code>a = [1, 2]   # a bound to a list object
+b = a        # b bound to the SAME list object
+b.append(3)  # mutates the object, not the binding
+a            # [1, 2, 3] — a sees the change
+id(a) == id(b)   # True: identity, not just equality</code></pre>
+
+<h2>2. الهوية (<code>is</code>) مقابل المساواة (<code>==</code>)</h2>
+<table>
+  <tr><th>العامل</th><th>السؤال الذي يجيب عنه</th><th>متى تستخدمه</th></tr>
+  <tr><td><code>is</code></td><td>هل هما الكائن نفسه؟ (تساوي <code>id()</code>)</td><td>المقارنة مع الـ singletons مثل <code>None</code></td></tr>
+  <tr><td><code>==</code></td><td>هل لقيمتهما نفس القيمة؟</td><td>كل مقارنات القيم المعتادة</td></tr>
+</table>
+<div class="callout warn">
+  <strong>خطأ شائع:</strong> استخدام <code>is</code> لمقارنة القيم. التوثيق الرسمي لا يذكر أي نطاق لـ
+  “الأعداد الصغيرة”؛ يعطي أمثلة فقط (<code>7 is 7</code> قد تكون <code>True</code> و<code>123456789 is 123456789</code>
+  قد تكون <code>False</code>) مع تحذير صريح أن الحد تغيّر سابقاً وقد يتغير لاحقاً. والحالات المضمونة للـ <code>is</code>
+  هي فقط: الإسناد (assignment)، التخزين داخل حاوية، والـ singletons مثل <code>None</code>. وحتى الـ <code>id()</code>
+  فريد فقط طوال عمر الكائن، ويمكن إعادة استخدامه بعد موته. بمصطلحات C#: لا تلمس <code>ReferenceEquals</code>
+  أبداً عندما تقصد <code>Equals</code>.
+</div>
+
+<h2>3. الـ mutable مقابل الـ immutable: التعديل مقابل إعادة الربط</h2>
+<table>
+  <tr><th>النوع</th><th>أمثلة</th><th>ماذا يعني “التغيير” هنا؟</th></tr>
+  <tr><td>Immutable</td><td><code>int</code>، <code>str</code>، <code>tuple</code>، <code>frozenset</code></td><td>الكائن الأصلي <strong>لا يتغير أبداً</strong>؛ العملية تنتج قيمة (قد تعيد استخدام كائن قائم بنفس النوع والقيمة)، والأسماء الأخرى (aliases) تبقى على الكائن الأصلي. الضمان الموثوق هو سلوك إعادة الربط، لا تخصيص كائن جديد في كل مرة.</td></tr>
+  <tr><td>Mutable</td><td><code>list</code>، <code>dict</code>، <code>set</code></td><td>يُعدَّل <strong>في مكانه</strong> (in place)؛ كل الأسماء المرتبطة به ترى التغيير.</td></tr>
+</table>
+<pre><code>x = 5
+y = x
+y = 6        # rebinds y to the int 6 object; x untouched
+x            # 5
+
+xs = [5]
+ys = xs
+ys.append(6) # mutates the shared list
+xs           # [5, 6]</code></pre>
+<p>هذه هي الجملة الأهم في الدرس: <strong>الإسناد (assignment) لا ينسخ الكائن أبداً؛ إنه يعيد ربط الاسم فقط.</strong>
+والتعديل (mutation) خاصية للكائن نفسه، لا للمتغير.</p>
+<p>ملاحظتان دقيقتان من التوثيق الرسمي: (1) العملية <code>+=</code> نفسها تختلف حسب النوع — تُعدّل (mutate)
+القوائم في مكانها، لكنها تعيد ربط الأعداد والـ tuples؛ والتعبير المجرد <code>x + 1</code> لا يعيد ربط شيء ما لم تسنده
+إلى اسم. (2) قوائم الأنواع أعلاه توضيحية لا حصرية (أُضيف مثلاً النوع <code>frozendict</code> غير القابل للتعديل في Python 3.15).</p>
+
+<h2>4. مخطط: اسمان، كائن واحد — مقابل إعادة ربط</h2>
+<figure class="diagram">
+  <p><a href="../../../.archify/architecture-python-identity-20261210-181152/python-identity.html">افتح المخطط التفاعلي (Archify) في نافذة مستقلة</a></p>
+  <figcaption>
+    <strong>كيف تقرأ المخطط:</strong> تتبّع الأسهم من الأسماء (<code>a</code>، <code>b</code>، <code>x</code>، <code>y</code>)
+    إلى الكائنات التي ترتبط بها. الأسهم المتصلة هي علاقة الربط (<code>binds</code>) الحالية.
+    <ol>
+      <li><code>a</code> و<code>b</code> مرتبطان بنفس كائن الـ <code>list</code> — لهذا الـ <code>id()</code> واحد لهما.</li>
+      <li>عملية <code>b.append(3)</code> هي <code>mutation</code> على الكائن نفسه، فيراها <code>a</code> فوراً.</li>
+      <li><code>x</code> و<code>y</code> مرتبطان أولاً بكائن الـ <code>int 5</code> نفسه.</li>
+      <li><code>y = 6</code> لا يستطيع تعديل <code>int 5</code> لأنه <code>immutable</code>؛ فيعيد ربط <code>y</code> بكائن <code>int 6</code> جديد (السهم المتقطع)، ويبقى <code>x</code> مرتبطاً بـ <code>5</code>.</li>
+    </ol>
+    <strong>الخلاصة:</strong> قبل أي تغيير اسأل نفسك: هل تغيّر الكائن نفسه، أم تغيّر الربط حوله؟ المخطط مصمم لتجسيد هذا السؤال بصرياً.
+  </figcaption>
+</figure>
+
+<h2>5. لماذا يهمّ Django؟ (معاينة)</h2>
+<ul>
+  <li><strong>طرق التكرير (refinement) في الـ QuerySet تعيد كائناً جديداً.</strong> العملية <code>qs2 = qs.filter(...)</code>
+  تترك الأصل <code>qs</code> دون أي تأثر بعملية التكرير — يصف التوثيق الرسمي الناتج بأنه QuerySet
+  “brand-new” منفصلة تماماً، و<code>all()</code> تعيد “copy” صريحاً (كلمة “clone” ليست مصطلح التوثيق).
+  لكن دقّق في الحدود: طرق أخرى مثل <code>get()</code> تُنفّذ الاستعلام فوراً، والتقطيع مع <code>step</code> يُنفّذ ويرجع <code>list</code>،
+  وعملية التقييم نفسها (iteration، <code>len()</code>، <code>list()</code>، <code>bool</code>) تملأ الـ cache الخاص بذلك الـ QuerySet.
+  ستعتمد على هذا طوال Phase 2. (المصدر: <a href="https://docs.djangoproject.com/en/stable/ref/models/querysets/">توثيق Django للـ QuerySet methods</a>.)</li>
+  <li><strong>الـ mutable default arguments</strong> تُشارَك بين كل الاستدعاءات — هذا هو الخطأ الكلاسيكي
+  <code>def f(items=[])</code>. واجهات Django نفسها (قيم الـ fields الافتراضية، قوائم مثل <code>INSTALLED_APPS</code> في <code>settings</code>)
+  مكتوبة بافتراض فهمك لهذا.</li>
+  <li><strong>الـ settings وحدة (module) من كائنات قابلة للتعديل.</strong> إضافة عنصر إلى <code>INSTALLED_APPS</code> في ملف
+  إعدادات مشتقّ (override) تعدّل حالة مشتركة — وهو سلوك الـ aliasing نفسه، لكن على مقياس التهيئة.</li>
+</ul>
+
+<h2>6. اختبر نفسك</h2>
+<p>توقّع أولاً ثم انقر. بعدها شغّل كل مقطع في Python REPL وقارن توقعك بالنتيجة — الفجوة بينهما هي الدرس.</p>
+
+<div class="quiz" data-quiz>
+  <p class="q">1. <code>a = []; b = a; b.append(1)</code> — ما قيمة <code>len(a)</code>؟</p>
+  <div class="options">
+    <button class="opt">Error, append failed</button>
+    <button class="opt">0, new lists created</button>
+    <button class="opt" data-correct="true">1, same list changed</button>
+  </div>
+  <p class="feedback"><code>b</code> اسم مستعار (alias) لنفس الكائن، فعملية <code>append</code> تعدّل القائمة المشتركة الواحدة. الإسناد يعيد ربط الأسماء ولا ينسخ الكائن.</p>
+</div>
+
+<div class="quiz" data-quiz>
+  <p class="q">2. <code>t = (1, 2); t.append(3)</code> — ماذا يحدث؟</p>
+  <div class="options">
+    <button class="opt" data-correct="true">AttributeError is raised</button>
+    <button class="opt">t becomes (1, 2, 3)</button>
+    <button class="opt">t stays (1, 2) silently</button>
+  </div>
+  <p class="feedback">الـ tuples من النوع immutable، بل لا تملك أصلاً دالة <code>append</code>؛ فشل البحث عن الخاصية يحدث قبل أي سؤال عن التعديل.</p>
+</div>
+
+<div class="quiz" data-quiz>
+  <p class="q">3. <code>x = 5; y = x; y = 6</code> — ما قيمة <code>x</code> الآن؟</p>
+  <div class="options">
+    <button class="opt">x is now 6 here</button>
+    <button class="opt" data-correct="true">x is still 5 here</button>
+    <button class="opt">x is now None here</button>
+  </div>
+  <p class="feedback">الأعداد immutable، فالعملية <code>y = 6</code> تعيد ربط <code>y</code> بكائن جديد؛ ويبقى <code>x</code> مرتبطاً بالكائن الأصلي <code>5</code>.</p>
+</div>
+
+<div class="callout">
+  <strong>تجربة عملية (افعلها الآن، 5 دقائق):</strong> في الـ REPL شغّل المقاطع الثلاثة أعلاه، ثم جرّب
+  <code>a = [1]; b = a; b = b + [2]; a</code>. اكتب توقعك للحالة الأخيرة <em>قبل</em> ضغط Enter، ثم اشرح النتيجة لنفسك
+  في جملة واحدة باستخدام الفرق بين “الـ rebinding” و“الـ mutation”.
+</div>
+
+<h2>7. أخطاء شائعة موروثة من C#</h2>
+<ul>
+  <li>توقّع دلالات نسخ الـ value types بالنسبة للأعداد والنصوص — Python يعيد الربط، ولا ينسخ داخل خانة.</li>
+  <li>استخدام <code>is</code> لمقارنة القيم (انظر القسم 2).</li>
+  <li>افتراض أن الـ immutability عميقة: الـ <code>tuple</code> الذي يحتوي <code>list</code> ما زال يسمح لك بتعديل القائمة بداخله.</li>
+  <li>الـ mutable default arguments: التعريف <code>def f(log=[])</code> يتذكّر الإضافات عبر الاستدعاءات.</li>
+</ul>
+
+<h2>المصادر الأساسية</h2>
+<p><a href="https://docs.python.org/3/reference/datamodel.html">Python Data Model</a> (الكائنات والهوية وقابلية التعديل)
+و<a href="https://docs.python.org/3/tutorial/">الـ Tutorial الرسمي</a> — اقرأهما وأنت تفتح هذا الدرس.
+المبحث البحثي الداعم لهذا الدرس (ادعاءات موثقة بمصادر أولية رسمية، مع تمييز الـ facts عن الـ inferences) محفوظ في
+<a href="../docs/phase-0-identity-mutability-research.md"><code>docs/phase-0-identity-mutability-research.md</code></a>،
+وقد صُحّحت صياغات الضمانات في هذا الدرس وفق ملاحظاته الست (عدم ضمان كائن جديد دائماً، حدود الـ <code>is</code>، صياغة الـ QuerySet الأدق).</p>
+
+<p class="small">معيار الإتمام: أجبت عن الأسئلة الثلاثة توقعاً صحيحاً <em>وشرحت حالة <code>b = b + [2]</code> دون مساعدة</em>.
+أرسل للـ agent شرحك من جملة واحدة — يصبح هذا أول سجل تعلم (<code>learning record</code>)، وننتقل إلى الدرس 0002
+(الـ decorators، الآلية خلف نصف سطح واجهات Django).</p>
+
+<nav class="footer-nav">
+  <p><a href="../README.md">نظرة عامة على مساحة العمل</a> · <a href="../ROADMAP.md">خارطة الطريق</a> · <a href="../GLOSSARY.md">المصطلحات</a> · <a href="../RESOURCES.md">المصادر</a></p>
+  <p class="small">عندك سؤال عن أي شيء أعلاه؟ اسأل الـ agent — هذا ما وُجد لأجله.</p>
+</nav>
+</body>
+</html>

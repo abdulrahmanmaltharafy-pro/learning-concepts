@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 0003 — الـ Decorators: الآلية التي يبني عليها Django</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script src="../assets/theme.js" defer></script>
+<script src="../assets/quiz.js" defer></script>
+</head>
+<body>
+<header class="lesson-head">
+  <button class="theme-toggle" data-theme-toggle type="button">فاتح / داكن</button>
+  <p class="kicker">Django · Phase 0 · الدرس 0003</p>
+  <h1>الـ Decorators: الآلية التي يبني عليها Django</h1>
+  <p class="subtitle">ليست “سكراً نحوياً”: هي كائن قابل للاستدعاء يعيد كائناً قابلاً للاستدعاء — ومنها تُبنى سياسات الـ views كلها.</p>
+</header>
+
+<div class="win">
+  <strong>المكسب الملموس:</strong> بعد هذا الدرس تستطيع أن تكتب decorator بنفسك، وأن تتوقع ترتيب التنفيذ عند
+  تكديس اثنين فوق بعض، وأن تفهم لماذا يعمل <code>@login_required</code> أصلاً.
+</div>
+
+<p>عُدنا إلى Phase 0 بطلبك الصريح (سُجّل في
+<a href="../learning-records/0003-phase-0-reinstated-as-python-bridge.md">سجل التعلم 0003</a>)، لكن بحدودها:
+هذه ليست أساسيات برمجة، بل <strong>آليات Python التي يقف عليها Django</strong>. الترتيب مختار بحسب حاجة الإطار لا بحسب المنهج اللغوي.</p>
+
+<h2>1. ما هو الـ decorator فعلياً؟</h2>
+<p>الـ decorator هو <strong>callable يستقبل callable ويعيد callable</strong>. الصياغة <code>@</code> مجرد اختصار لاستدعاء عادي:</p>
+<pre><code>def log_calls(func):
+    def wrapper(*args, **kwargs):
+        print("calling", func.__name__)
+        return func(*args, **kwargs)
+    return wrapper
+
+@log_calls              # equivalent to: invoice_detail = log_calls(invoice_detail)
+def invoice_detail(pk):
+    return f"invoice {pk}"
+
+invoice_detail(42)      # prints "calling wrapper" without functools.wraps</code></pre>
+<p>ثلاث حقائق يجب أن تُستوعب معاً:</p>
+<ul>
+  <li>الاسم <code>invoice_detail</code> لم يعُد يشير إلى الدالة الأصلية؛ يشير إلى <code>wrapper</code>.
+  هذا هو درس الهوية من <a href="0001-python-object-identity-and-mutability.html">الدرس 0001</a> يعمل أمامك:
+  <em>إعادة ربط الاسم (rebinding)</em> بكائن جديد.</li>
+  <li>الدالة الأصلية لم تُمحَ؛ هي محفوظة داخل الـ closure باسم <code>func</code>. لهذا يستطيع الـ wrapper أن يستدعيها.</li>
+  <li>التطبيق يحدث <strong>مرة واحدة</strong> لحظة تعريف الوحدة (import time)، والاستدعاء يحدث لكل طلب (request time). خلط الاثنين هو مصدر معظم الالتباس.</li>
+</ul>
+<div class="callout">
+  <strong>الـ decorators التي تأخذ وسائط</strong> (وهي أغلب ما تراه في Django/DRF مثل <code>@api_view(["GET"])</code>):
+  هنا <code>@f1(arg)</code> تعني أولاً استدعاء <code>f1(arg)</code>، ثم تطبيق <em>الناتج</em> على الدالة.
+  أي أن المصنع (factory) يعمل أولاً ويعيد decorator، وهذا الـ decorator هو من يُطبَّق فعلياً.
+  يشرح التوثيق الصيغة الكاملة كـ <code>f1(arg)(f2(func))</code> — لاحظ أن الوسيط يمرّ خطوتين قبل أن تصل للدالة.
+</div>
+<p class="small">دقة اصطلاحية: التوثيق يقول إن الصيغة “roughly equivalent” (مكافئة تقريباً) — لأن التطبيق فعلياً
+<em>إعادة ربط</em> للاسم، والاسم الأصلي لا يبقى مربوطاً إلا عبر closure داخل الـ wrapper.</p>
+
+<h2>2. لماذا يحتاج Django هذه الآلية؟</h2>
+<table>
+  <tr><th>المحور</th><th>ASP.NET Core</th><th>Django</th></tr>
+  <tr><td>سياسة على مستوى العرض</td><td>Attributes + Filters في Pipeline الإطار</td><td>Decorators تُغلّف الدالة، أو Mixins في الـ CBV</td></tr>
+  <tr><td>المكان</td><td>يُنفَّذ بواسطة الإطار حول الـ action</td><td>يُنفَّذ بواسطة Python نفسه حول الدالة — لا pipeline مخصص</td></tr>
+  <tr><td>الترتيب</td><td>يحدده ترتيب تسجيل الـ filters</td><td>يحدده ترتيب الكتابة فوق <code>def</code> (والعكس عند الاستدعاء)</td></tr>
+  <tr><td>ما لا يوجد</td><td>—</td><td><strong>لا مقابل مباشر</strong> لفكرة الـ filters كطبقة إطار؛ البديل هو الـ decorator أو الـ mixin</td></tr>
+</table>
+<p>الفلسفة: Django لا يخترع نظاماً جديداً للسياسات العرضية، بل يستخدم ميزة لغوية موجودة. لهذا تفهم الـ decorator
+⇒ تفهم كيف تُركَّب المصادقة والصلاحيات وتحديد الـ HTTP methods على أي view.</p>
+
+<h2>3. كيف يعمل من الداخل</h2>
+<pre><code>import functools
+
+def log_calls(func):
+    @functools.wraps(func)          # copies __name__, __doc__, __dict__, __wrapped__
+    def wrapper(*args, **kwargs):
+        print("calling", func.__name__)
+        return func(*args, **kwargs)
+    return wrapper</code></pre>
+<p><code>functools.wraps</code> ليس تجميلاً: هو اختصار (convenience) لـ <code>update_wrapper</code>، وهو الذي يملك
+قائمة النسخ فعلياً: <code>__module__</code> و<code>__name__</code> و<code>__qualname__</code> و<code>__annotations__</code>
+و<code>__doc__</code>، ثم <em>يُحدّث</em> <code>__dict__</code> (لا يستبدله) ويضيف <code>__wrapped__</code>.</p>
+<p>وهذا مهم لأن بعض decorators في Django تعمل بوسم الدالة بـ attribute يقرأه الإطار، لا بتغيير منطقها؛
+فإن لم يُنقل <code>__dict__</code> اختفت الوسوم واختلف السلوك. كذلك فقدان <code>__name__</code> يجعل السجلات
+وأدوات التشخيص تقول <code>"wrapper"</code> في كل مكان.</p>
+
+<h2>4. ترتيب التكديس: تطبيق من الأسفل، استدعاء من الأعلى</h2>
+<pre><code>@login_required
+@require_GET
+def invoice_detail(request, pk): ...
+
+# import time: applied "in nested fashion" — require_GET first (nearest def),
+#              then login_required wraps that result (PEP 318 calls this "bottom to top")
+# request time: login_required runs first, then require_GET, then the view</code></pre>
+<div class="callout">
+  <strong>الحدس الذي يربط كل شيء:</strong> هذا هو <em>نموذج الـ onion</em> نفسه الذي في الـ middleware
+  (<a href="0002-django-request-lifecycle-and-project-app.html">الدرس 0002</a>): الدخول طبقة بعد طبقة،
+  والخروج بالعكس. الفرق أن ترتيب الـ middleware تقرأه في <code>MIDDLEWARE</code> من أعلى لأسفل،
+  وترتيب الـ decorators تقرأه من أسفل لأعلى.
+</div>
+
+<figure class="diagram">
+  <p><a href="../../../.archify/sequence-decorator-call-order-20261210-182745/decorator-call-order.html">افتح مخطط التسلسل (Archify) في نافذة مستقلة</a></p>
+  <figcaption>
+    <strong>كيف تقرأ المخطط:</strong> الأعمدة هي المشاركون، والزمن من أعلى لأسفل. الاسم في عمود
+    <code>view</code> هو الدالة الأصلية فقط؛ الطبقتان اللتان فوقها هما الـ wrappers.
+    <ol>
+      <li>الطلب يصل إلى الـ handler ثم إلى الـ wrapper الخارجي <code>@login_required</code>.</li>
+      <li>فحص الجلسة (<em>auth check</em>) يحدث هنا — وإن فشل، ينتهي الطلب قبل أن يرى الـ view شيئاً.</li>
+      <li>يمرّر الـ wrapper الخارجي إلى <code>@require_GET</code>، الذي يفحص الـ method (<em>method check</em>).</li>
+      <li>ثم تُستدعى الدالة الأصلية <code>invoice_detail(request, 42)</code>.</li>
+      <li>الـ ORM يُنفّذ الاستعلام ويعود الصف.</li>
+      <li>الاستجابة تعود في الاتجاه المعاكس عبر الطبقتين ثم إلى الـ handler.</li>
+    </ol>
+    <strong>الخلاصة:</strong> أي سياسة تضعها في decorator أعلى السلسلة ترى الطلب أولاً وتستطيع ردّه — لهذا
+    يكون فحص المصادقة دائماً قبل فحص الشكل.
+  </figcaption>
+</figure>
+
+<h2>5. أين يستخدمها Django و DRF فعلياً</h2>
+<table>
+  <tr><th>الاستخدام</th><th>الصيغة</th><th>ماذا تفعل</th></tr>
+  <tr><td>تحديد الـ method</td><td><code>@require_GET</code>، <code>@require_POST</code>، <code>@require_http_methods([...])</code></td><td>ترفض الطلب بـ 405 إن لم يطابق الـ method</td></tr>
+  <tr><td>المصادقة</td><td><code>@login_required</code></td><td>تحوّل غير المسجّل إلى صفحة الدخول (أو 401 في سياقات أخرى)</td></tr>
+  <tr><td>الصلاحيات</td><td><code>@permission_required</code>، <code>@user_passes_test</code></td><td>ترفض من لا يملك الصلاحية/الاختبار</td></tr>
+  <tr><td>الـ CBV</td><td><code>@method_decorator(login_required, name="dispatch")</code></td><td>تُحوّل decorator دالة إلى decorator على method داخل الفئة</td></tr>
+  <tr><td>DRF</td><td><code>@api_view(["GET"])</code>، <code>@permission_classes([...])</code>، <code>@throttle_classes([...])</code></td><td>تُحوّل دالة عادية إلى view متوافقة مع DRF وتُطبّق سياسته</td></tr>
+</table>
+<div class="callout warn">
+  <strong>ثلاثة ترتيبات مختلفة — لا تخلطها:</strong>
+  <ol>
+    <li><strong>ستاك <code>@</code> في Python:</strong> يُطبَّق “in nested fashion” — الأقرب إلى <code>def</code> أولاً (PEP 318 يسميه bottom to top)، والاستدعاء بالعكس.</li>
+    <li><strong>قائمة داخل <code>method_decorator([a, b])</code>:</strong> تُلفّ “in reverse order” كي يكون
+    <em>ترتيب الاستدعاء هو ترتيب الكتابة في القائمة</em> — أي أن القائمة تُقرأ مثل سطر واحد، لا مثل ستاك <code>@</code>. هذا هو أكثف مصدر للخطأ.</li>
+    <li><strong>Django REST Framework:</strong> decorators السياسة (<code>@permission_classes</code>، <code>@throttle_classes</code>…)
+    يجب أن تأتي <em>أسفل</em> <code>@api_view</code> — التوثيق صريح: “must come after (below) the <code>@api_view</code> decorator”.</li>
+  </ol>
+  أما الـ <code>csrf_exempt</code>: التوثيق يذكر أنه “marks a view as being exempt” فقط، ولا يوثّق أي قاعدة ترتيب —
+  فلا تبنِ عليه حكماً قبل تجربة.
+</div>
+
+<div class="callout warn">
+  <strong>فخّ الـ CBV:</strong> decorator مكتوب لدالة لا يعمل تلقائياً على methods داخل فئة. لذلك يقدّم التوثيق
+  <strong>ثلاث استراتيجيات</strong>: تزيين الـ URLconf لكل instance، أو تزيين الـ method نفسه، أو تزيين الفئة
+  عبر <code>method_decorator(..., name="dispatch")</code> (وُصف هذا الأخير بأنه “more succinct” لا بأنه “أفضل”).
+  شرطان صريحان: تمرير <code>name</code>، وأن يقبل الـ method مجموعة معاملات متوافقة، وإلا رُفع <code>TypeError</code>.
+</div>
+
+<h2>6. اختبر نفسك</h2>
+<div class="quiz" data-quiz>
+  <p class="q">1. ماذا يعيد تنفيذ <code>@log</code> فوق <code>def f()</code>؟</p>
+  <div class="options">
+    <button class="opt">Same function object</button>
+    <button class="opt" data-correct="true">A new wrapper callable</button>
+    <button class="opt">A modified class instance</button>
+  </div>
+  <p class="feedback">الصيغة مكافئة لـ <code>f = log(f)</code>؛ والنتيجة كائن جديد يُربط بالاسم — دالة الأصل تبقى محفوظة داخل الـ closure.</p>
+</div>
+
+<div class="quiz" data-quiz>
+  <p class="q">2. أي decorator يعمل أولاً عند استدعاء view مكدّسة؟</p>
+  <div class="options">
+    <button class="opt">The one nearest def</button>
+    <button class="opt">Both in the same time</button>
+    <button class="opt" data-correct="true">The one written topmost</button>
+  </div>
+  <p class="feedback">التطبيق يحدث من الأسفل للأعلى، لكن الاستدعاء يمرّ من الطبقة العليا (الأخيرة تطبيقاً) إلى الداخل — كالـ onion.</p>
+</div>
+
+<div class="quiz" data-quiz>
+  <p class="q">3. ماذا يفقد الـ wrapper إذا لم تستخدم <code>functools.wraps</code>؟</p>
+  <div class="options">
+    <button class="opt" data-correct="true">Name, doc, attributes</button>
+    <button class="opt">The original function body</button>
+    <button class="opt">The ability to take arguments</button>
+  </div>
+  <p class="feedback">الوظيفة تبقى سليمة، لكن <code>__name__</code> و<code>__doc__</code> و<code>__dict__</code> تُفقد — وهذا قد يخفي attributes يقرأها الإطار.</p>
+</div>
+
+<div class="callout">
+  <strong>تجربة عملية (10 دقائق، Python فقط ولا حاجة لمشروع Django):</strong>
+  <ol>
+    <li>اكتب <code>log_calls</code> أعلاه وطبّقها على دالة بسيطة، ثم اطبع <code>__name__</code> قبل وبعد إضافة <code>functools.wraps</code>.</li>
+    <li>اكتب decorator ثانياً اسمه <code>require_even</code> يرفض المعاملات الفردية برفع <code>ValueError</code>.</li>
+    <li>كدّسهما بترتيبين مختلفين على دالة واحدة، وسجّل ترتيب الرسائل المطبوعة. فسّر النتيجة بجملة واحدة.</li>
+    <li>أرسل الترتيبين وتفسيرك للـ agent — هذه هي حلقة التغذية الراجعة.</li>
+  </ol>
+</div>
+
+<h2>7. أخطاء شائعة</h2>
+<ul>
+  <li>نسيان <code>*args, **kwargs</code> في الـ wrapper، فتتوقف الدالة عن قبول معاملاتها الحقيقية.</li>
+  <li>توقّع أن تطبيق decorator يحدث لكل طلب — التطبيق مرة واحدة، الأثر يتكرر.</li>
+  <li>قلب ترتيب decorators حسّاسة الأمان (فحص مدخلات قبل فحص هوية).</li>
+  <li>وضع decorator دالة على فئة CBV بدل <code>method_decorator</code>.</li>
+  <li>حشر منطق أعمال داخل decorator: هو للسياسات العرضية، لا لقواعد العمل.</li>
+</ul>
+
+<h2>المصادر الأساسية</h2>
+<p><a href="https://docs.python.org/3/reference/compound_stmts.html#function-definitions">Python reference: Function definitions</a> (معادلة الـ decorator)،
+و<a href="https://docs.python.org/3/library/functools.html#functools.wraps">functools.wraps</a>،
+و<a href="https://docs.djangoproject.com/en/stable/topics/http/decorators/">Django: View decorators</a>،
+و<a href="https://docs.djangoproject.com/en/stable/topics/class-based-views/intro/#decorating-the-class">Django: Decorating class-based views</a>،
+و<a href="https://www.django-rest-framework.org/api-guide/views/"><code>@api_view</code> في DRF</a>.
+المبحث البحثي الداعم (facts مقابل inferences، مع ما لم يُتحقّق منه) في
+<a href="../docs/phase-0-decorators-research.md"><code>docs/phase-0-decorators-research.md</code></a>؛
+وقد صُحّحت في هذا الدرس: ملكية قائمة نسخ <code>wraps</code>، صياغة الترتيب الثلاثية، وقاعدة DRF الصريحة.</p>
+
+<p class="small">معيار الإتمام: كتبت decorator يعمل من الذاكرة، وتوقعت ترتيب التنفيذ عند التكديس قبل التشغيل،
+وميّزت الترتيبات الثلاثة (ستاك <code>@</code>، قائمة <code>method_decorator</code>، سياسة DRF أسفل <code>@api_view</code>)،
+وشرحت لماذا يوجد <code>method_decorator</code> في Django. بعدها ننتقل إلى context managers
+(الآلية خلف <code>transaction.atomic()</code>).</p>
+
+<nav class="footer-nav">
+  <p><a href="0001-python-object-identity-and-mutability.html">الدرس السابق: الهوية والـ mutability</a> · <a href="0002-django-request-lifecycle-and-project-app.html">رحلة الطلب</a> · <a href="../README.md">مساحة العمل</a> · <a href="../ROADMAP.md">خارطة الطريق</a> · <a href="../GLOSSARY.md">المصطلحات</a></p>
+  <p class="small">عندك سؤال عن أي شيء أعلاه؟ اسأل الـ agent — هذا ما وُجد لأجله.</p>
+</nav>
+</body>
+</html>

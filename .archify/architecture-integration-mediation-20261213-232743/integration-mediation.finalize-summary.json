@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\learning_concepts\\.archify\\architecture-integration-mediation-20261213-232743\\candidate.json",
+    "sha256": "806277de76bd4b027b0bc839683f1ab1550d40ecfbee015e2aecc06d7605118f",
+    "bytes": 2882
+  },
+  "artifact": {
+    "path": "D:\\learning_concepts\\.archify\\architecture-integration-mediation-20261213-232743\\integration-mediation.html",
+    "sha256": "ccba99e5d66cafae4e0b864946c87966673dbe5880b0c47c4a17d6df74305f15",
+    "bytes": 937975
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\learning_concepts\\.archify\\architecture-integration-mediation-20261213-232743\\integration-mediation.finalize.json",
+    "summaryReceipt": "D:\\learning_concepts\\.archify\\architecture-integration-mediation-20261213-232743\\integration-mediation.finalize-summary.json",
+    "browserCheckReceipt": "D:\\learning_concepts\\.archify\\architecture-integration-mediation-20261213-232743\\integration-mediation.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4411,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

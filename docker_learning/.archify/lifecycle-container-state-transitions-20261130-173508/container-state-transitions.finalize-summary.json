@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "lifecycle",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\learning_concepts\\docker_learning\\.archify\\lifecycle-container-state-transitions-20261130-173508\\candidate.json",
+    "sha256": "68bf768a84b16eca76e61ca61f8a0001259844949d48df39078f3b33857755b6",
+    "bytes": 4814
+  },
+  "artifact": {
+    "path": "D:\\learning_concepts\\docker_learning\\.archify\\lifecycle-container-state-transitions-20261130-173508\\container-state-transitions.html",
+    "sha256": "12e53dbaf5ea95edc7672173866d2e4b13c9cb264d9020d3d6f6697a149ccfd5",
+    "bytes": 940286
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\learning_concepts\\docker_learning\\.archify\\lifecycle-container-state-transitions-20261130-173508\\container-state-transitions.finalize.json",
+    "summaryReceipt": "D:\\learning_concepts\\docker_learning\\.archify\\lifecycle-container-state-transitions-20261130-173508\\container-state-transitions.finalize-summary.json",
+    "browserCheckReceipt": "D:\\learning_concepts\\docker_learning\\.archify\\lifecycle-container-state-transitions-20261130-173508\\container-state-transitions.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 9444,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

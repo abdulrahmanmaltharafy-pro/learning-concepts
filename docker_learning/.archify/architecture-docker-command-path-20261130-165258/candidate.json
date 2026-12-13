@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Docker command path in Lesson 01",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "output": ".archify/architecture-docker-command-path-20261130-165258/docker-command-path.html",
+    "views": [
+      {
+        "id": "control",
+        "label": "Control path",
+        "focus": ["user", "cli", "daemon"],
+        "note": "The CLI can print its own version before the daemon replies."
+      },
+      {
+        "id": "execution",
+        "label": "Execution path",
+        "focus": ["daemon", "containerd", "runtime", "kernel", "container"],
+        "note": "containerd and runc turn a Docker request into an isolated process."
+      }
+    ]
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "You",
+      "sublabel": "lesson learner",
+      "explanation": "You type a Docker command in the terminal."
+    },
+    {
+      "id": "cli",
+      "type": "frontend",
+      "label": "Docker client",
+      "sublabel": "docker command",
+      "tag": "CLI",
+      "explanation": "This binary printed Client version 29.7.2 even while the server connection failed."
+    },
+    {
+      "id": "daemon",
+      "type": "backend",
+      "label": "Docker daemon",
+      "sublabel": "dockerd",
+      "tag": "long-running process",
+      "emphasis": true,
+      "explanation": "The daemon accepts Docker API requests and manages images, containers, networks, and volumes."
+    },
+    {
+      "id": "images",
+      "type": "database",
+      "label": "Local image store",
+      "sublabel": "layers + metadata",
+      "explanation": "Image layers are immutable; a container adds its own writable layer on top."
+    },
+    {
+      "id": "containerd",
+      "type": "backend",
+      "label": "containerd",
+      "sublabel": "container lifecycle",
+      "explanation": "containerd handles the container lifecycle under Docker Engine."
+    },
+    {
+      "id": "runtime",
+      "type": "backend",
+      "label": "OCI runtime",
+      "sublabel": "runc",
+      "explanation": "The dockerd reference names runc as the default OCI-compatible runtime."
+    },
+    {
+      "id": "kernel",
+      "type": "security",
+      "label": "Linux kernel",
+      "sublabel": "namespaces + cgroups",
+      "tag": "isolation",
+      "explanation": "Namespaces isolate what a process can see; cgroups limit and account for resources."
+    },
+    {
+      "id": "container",
+      "type": "backend",
+      "label": "Container",
+      "sublabel": "isolated process",
+      "tag": "your app",
+      "explanation": "A container is not emulated hardware; it is a process with a private view and resource limits."
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Docker Desktop Linux VM (Linux containers on Windows)",
+      "wraps": ["daemon", "images", "containerd", "runtime", "kernel", "container"],
+      "pad": 18
+    }
+  ],
+  "connections": [
+    { "id": "user-to-cli", "from": "user", "to": "cli", "label": "types docker command" },
+    { "id": "cli-to-daemon", "from": "cli", "to": "daemon", "label": "Docker API over socket", "variant": "emphasis" },
+    { "id": "daemon-to-images", "from": "daemon", "to": "images", "label": "reads / caches layers" },
+    { "id": "daemon-to-containerd", "from": "daemon", "to": "containerd", "label": "create container" },
+    { "id": "containerd-to-runtime", "from": "containerd", "to": "runtime", "label": "start with OCI spec", "variant": "emphasis" },
+    { "id": "runtime-to-kernel", "from": "runtime", "to": "kernel", "label": "configure namespaces + cgroups" },
+    { "id": "kernel-to-container", "from": "kernel", "to": "container", "label": "isolated view + limits" },
+    { "id": "images-to-container", "from": "images", "to": "container", "label": "mounted read-only", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Control path",
+      "items": [
+        "The client sends Docker API requests over a socket.",
+        "A working CLI does not prove that the daemon is running."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Execution path",
+      "items": [
+        "containerd manages the container lifecycle.",
+        "runc applies the OCI spec through the Linux kernel."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Primary sources",
+      "items": [
+        "docs.docker.com/engine/",
+        "docs.docker.com/reference/cli/dockerd/",
+        "opencontainers.org"
+      ]
+    }
+  ]
+}
